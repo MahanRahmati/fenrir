@@ -6,16 +6,14 @@ mod help_popup;
 mod history;
 mod icon;
 mod input;
+mod list_popup;
 mod markdown;
 mod message_item;
 mod messages_list;
-mod models_popup;
-mod personas_popup;
 mod popup;
 mod popup_list;
 mod popup_search;
 mod queued_messages_list;
-mod sessions_popup;
 mod sessions_sidebar;
 mod sidebar;
 mod spinner;
@@ -35,11 +33,9 @@ use crate::tui::confirm_popup::ConfirmPopup;
 use crate::tui::help_popup::HelpPopup;
 use crate::tui::history::PromptHistory;
 use crate::tui::input::Input;
+use crate::tui::list_popup::ListPopup;
 use crate::tui::messages_list::MessagesList;
-use crate::tui::models_popup::ModelsPopup;
-use crate::tui::personas_popup::PersonasPopup;
 use crate::tui::queued_messages_list::QueueMessagesList;
-use crate::tui::sessions_popup::SessionsPopup;
 use crate::tui::sessions_sidebar::SessionsSidebar;
 use crate::tui::statusline::StatusLine;
 use fenrir_core::engine::protocol::{
@@ -59,11 +55,11 @@ pub struct Tui {
   queued_messages_list: QueueMessagesList,
   running: bool,
   help_popup: HelpPopup,
-  sessions_popup: SessionsPopup,
+  sessions_popup: ListPopup<SessionSummary>,
   sessions_sidebar: SessionsSidebar,
   pending_session: Option<Uuid>,
-  personas_popup: PersonasPopup,
-  models_popup: ModelsPopup,
+  personas_popup: ListPopup<PersonaInfo>,
+  models_popup: ListPopup<Model>,
   confirm_popup: ConfirmPopup,
   completion_popup: CompletionPopup,
   statusline: StatusLine,
@@ -85,11 +81,11 @@ impl Tui {
       queued_messages_list: QueueMessagesList::new(),
       running: true,
       help_popup: HelpPopup::new(),
-      sessions_popup: SessionsPopup::new(),
+      sessions_popup: ListPopup::new(),
       sessions_sidebar: SessionsSidebar::new(),
       pending_session: None,
-      personas_popup: PersonasPopup::new(),
-      models_popup: ModelsPopup::new(),
+      personas_popup: ListPopup::new(),
+      models_popup: ListPopup::new(),
       confirm_popup: ConfirmPopup::new(),
       completion_popup: CompletionPopup::new(cwd),
       statusline: StatusLine::new(cwd),
@@ -195,6 +191,12 @@ impl Tui {
     return self.running;
   }
 
+  pub fn is_animating(&self) -> bool {
+    return self.statusline.is_animating()
+      || self.messages_list.is_animating()
+      || self.sessions_sidebar.is_animating();
+  }
+
   pub fn draw(&mut self, frame: &mut Frame) {
     let has_messages = !self.messages_list.is_empty();
     let has_queued_messages = !self.queued_messages_list.is_empty();
@@ -244,9 +246,9 @@ impl Tui {
       ));
     }
 
-    self.sessions_popup.draw(frame);
-    self.personas_popup.draw(frame);
-    self.models_popup.draw(frame);
+    self.sessions_popup.draw(frame, "Sessions");
+    self.personas_popup.draw(frame, "Personas");
+    self.models_popup.draw(frame, "Models");
     self.help_popup.draw(frame);
     self.confirm_popup.draw(frame);
   }
@@ -547,13 +549,14 @@ impl Tui {
     sessions: Vec<SessionSummary>,
     current_session: Option<Uuid>,
   ) {
-    self
-      .sessions_popup
-      .open_sessions_popup(sessions, current_session);
+    let current =
+      current_session.and_then(|id| sessions.iter().position(|s| s.id == id));
+    self.sessions_popup.open(sessions, current);
   }
 
   pub fn get_selected_session(&mut self) -> Option<Uuid> {
-    return self.sessions_popup.get_selected_session();
+    let index = self.sessions_popup.take_selected_index()?;
+    return self.sessions_popup.item(index).map(|session| session.id);
   }
 
   pub fn sessions_popup_open(&self) -> bool {
@@ -595,13 +598,17 @@ impl Tui {
     personas: &[PersonaInfo],
     current_persona: Option<&str>,
   ) {
-    self
-      .personas_popup
-      .open_personas_popup(personas, current_persona);
+    let current = current_persona
+      .and_then(|name| personas.iter().position(|p| p.name == name));
+    self.personas_popup.open(personas.to_vec(), current);
   }
 
   pub fn get_selected_persona(&mut self) -> Option<String> {
-    return self.personas_popup.get_selected_persona();
+    let index = self.personas_popup.take_selected_index()?;
+    return self
+      .personas_popup
+      .item(index)
+      .map(|persona| persona.name.clone());
   }
 
   pub fn personas_popup_open(&self) -> bool {
@@ -613,7 +620,9 @@ impl Tui {
     models: Vec<Model>,
     current: Option<Model>,
   ) {
-    self.models_popup.open_models_popup(models, current);
+    let current =
+      current.and_then(|model| models.iter().position(|m| *m == model));
+    self.models_popup.open(models, current);
   }
 
   pub fn models_popup_open(&self) -> bool {
@@ -621,7 +630,8 @@ impl Tui {
   }
 
   pub fn get_selected_model(&mut self) -> Option<Model> {
-    return self.models_popup.get_selected_model();
+    let index = self.models_popup.take_selected_index()?;
+    return self.models_popup.item(index).cloned();
   }
 
   pub fn open_confirm_popup(&mut self, message: String) {

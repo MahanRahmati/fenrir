@@ -71,6 +71,10 @@ impl StatusLine {
     self.retry = None;
   }
 
+  pub fn is_animating(&self) -> bool {
+    return matches!(&self.state, State::Processing(_));
+  }
+
   pub fn set_retrying(
     &mut self,
     attempt: u32,

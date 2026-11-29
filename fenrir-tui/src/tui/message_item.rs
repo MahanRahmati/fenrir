@@ -233,14 +233,13 @@ impl MessageItem {
         .into_iter()
         .map(|line| line.patch_style(style))
         .collect();
-      lines.extend(pad_lines(body, width));
+      lines.extend(body);
     }
     return lines;
   }
 
   fn markdown_lines(&mut self, width: u16) -> Vec<Line<'static>> {
-    let lines = self.markdown.render(&self.text, width);
-    return pad_lines(lines, width);
+    return self.markdown.render(&self.text, width);
   }
 
   fn compaction_lines(&self, width: u16) -> Vec<Line<'static>> {
@@ -359,20 +358,6 @@ impl MessageItem {
   pub fn clear_markdown_cache(&mut self) {
     self.markdown.clear();
   }
-}
-
-fn pad_lines(lines: Vec<Line<'static>>, width: u16) -> Vec<Line<'static>> {
-  let width = width as usize;
-  return lines
-    .into_iter()
-    .map(|mut line| {
-      let used = line.width();
-      if used < width {
-        line.spans.push(Span::raw(" ".repeat(width - used)));
-      }
-      line
-    })
-    .collect();
 }
 
 fn preview_line(line: &ToolPreviewLine, number_width: usize) -> Line<'static> {

@@ -59,6 +59,14 @@ impl SessionsSidebar {
     return self.focused;
   }
 
+  pub fn is_animating(&self) -> bool {
+    return self.is_visible()
+      && self
+        .sessions
+        .iter()
+        .any(|session| session.status == SessionStatus::Working);
+  }
+
   pub fn set_focused(&mut self, focused: bool) {
     self.focused = focused;
   }

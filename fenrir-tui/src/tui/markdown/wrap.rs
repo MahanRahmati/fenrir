@@ -9,59 +9,104 @@ pub fn wrap(
   if width == 0 {
     return vec![line_from(segments)];
   }
-  let mut lines = Vec::new();
-  let mut current: Vec<(String, Style)> = Vec::new();
-  let mut current_width = 0;
-  let mut pending_space: Option<Style> = None;
-  for token in tokenize(segments) {
-    match token {
-      Token::Newline => {
-        lines.push(line_from(std::mem::take(&mut current)));
-        current_width = 0;
-        pending_space = None;
-      }
-      Token::Space(style) => pending_space = Some(style),
-      Token::Word(word) => {
-        let word_width = word.width;
-        let space_width =
-          usize::from(pending_space.is_some() && current_width > 0);
-        if current_width > 0 && current_width + space_width + word_width > width
-        {
-          lines.push(line_from(std::mem::take(&mut current)));
-          current_width = 0;
-          pending_space = None;
-        }
-        if let Some(style) = pending_space.take()
-          && current_width > 0
-        {
-          current.push((" ".to_string(), style));
-          current_width += 1;
-        }
-        if word_width <= width {
-          for (text, style) in word.segments {
-            current.push((text, style));
-          }
-          current_width += word_width;
-        } else {
-          for (text, style) in word.segments {
-            for ch in text.chars() {
-              let char_width = char_width(ch);
-              if current_width + char_width > width && current_width > 0 {
-                lines.push(line_from(std::mem::take(&mut current)));
-                current_width = 0;
-              }
-              current.push((ch.to_string(), style));
-              current_width += char_width;
-            }
-          }
-        }
-      }
+  let mut wrapper = Wrapper::new(width);
+  for (text, style) in segments {
+    for character in text.chars() {
+      wrapper.push(character, style);
     }
   }
-  if !current.is_empty() || lines.is_empty() {
-    lines.push(line_from(current));
+  return wrapper.finish();
+}
+
+struct Wrapper {
+  width: usize,
+  lines: Vec<Line<'static>>,
+  current: Vec<(String, Style)>,
+  current_width: usize,
+  pending_space: Option<Style>,
+  word: Word,
+}
+
+impl Wrapper {
+  fn new(width: usize) -> Self {
+    return Self {
+      width,
+      lines: Vec::new(),
+      current: Vec::new(),
+      current_width: 0,
+      pending_space: None,
+      word: Word::new(),
+    };
   }
-  return lines;
+
+  fn push(&mut self, character: char, style: Style) {
+    if character == '\n' {
+      self.flush_word();
+      self.pending_space = None;
+      self.push_line();
+    } else if character.is_whitespace() {
+      self.flush_word();
+      self.pending_space = Some(without_underline(style));
+    } else {
+      self.word.push(character, style);
+    }
+  }
+
+  fn flush_word(&mut self) {
+    if self.word.segments.is_empty() {
+      return;
+    }
+    let word_width = self.word.width;
+    let space_width =
+      usize::from(self.pending_space.is_some() && self.current_width > 0);
+    if self.current_width > 0
+      && self.current_width + space_width + word_width > self.width
+    {
+      self.push_line();
+      self.pending_space = None;
+    }
+    if let Some(style) = self.pending_space.take()
+      && self.current_width > 0
+    {
+      self.current.push((" ".to_string(), style));
+      self.current_width += 1;
+    }
+    if word_width <= self.width {
+      self.current.append(&mut self.word.segments);
+      self.current_width += word_width;
+    } else {
+      let mut segments = std::mem::take(&mut self.word.segments);
+      for (text, style) in segments.drain(..) {
+        for character in text.chars() {
+          let character_width = char_width(character);
+          if self.current_width + character_width > self.width
+            && self.current_width > 0
+          {
+            self.push_line();
+          }
+          self.current.push((character.to_string(), style));
+          self.current_width += character_width;
+        }
+      }
+      self.word.segments = segments;
+    }
+    self.word.width = 0;
+  }
+
+  fn push_line(&mut self) {
+    self
+      .lines
+      .push(line_from(std::mem::take(&mut self.current)));
+    self.current_width = 0;
+  }
+
+  fn finish(mut self) -> Vec<Line<'static>> {
+    self.flush_word();
+    if !self.current.is_empty() || self.lines.is_empty() {
+      self.push_line();
+    }
+    return self.lines;
+  }
 }
 
 struct Word {
@@ -77,57 +122,15 @@ impl Word {
     };
   }
 
-  fn push(&mut self, ch: char, style: Style) {
-    self.width += char_width(ch);
+  fn push(&mut self, character: char, style: Style) {
+    self.width += char_width(character);
     if let Some((text, last_style)) = self.segments.last_mut()
       && *last_style == style
     {
-      text.push(ch);
+      text.push(character);
       return;
     }
-    self.segments.push((ch.to_string(), style));
-  }
-}
-
-enum Token {
-  Word(Word),
-  Space(Style),
-  Newline,
-}
-
-fn tokenize(segments: Vec<(String, Style)>) -> Vec<Token> {
-  let mut tokens = Vec::new();
-  let mut word: Option<Word> = None;
-  let mut space: Option<Style> = None;
-  for (text, style) in segments {
-    for ch in text.chars() {
-      if ch == '\n' {
-        flush_word(&mut word, &mut tokens);
-        flush_space(&mut space, &mut tokens);
-        tokens.push(Token::Newline);
-      } else if ch.is_whitespace() {
-        flush_word(&mut word, &mut tokens);
-        space = Some(without_underline(style));
-      } else {
-        flush_space(&mut space, &mut tokens);
-        word.get_or_insert_with(Word::new).push(ch, style);
-      }
-    }
-  }
-  flush_word(&mut word, &mut tokens);
-  flush_space(&mut space, &mut tokens);
-  return tokens;
-}
-
-fn flush_word(word: &mut Option<Word>, tokens: &mut Vec<Token>) {
-  if let Some(word) = word.take() {
-    tokens.push(Token::Word(word));
-  }
-}
-
-fn flush_space(space: &mut Option<Style>, tokens: &mut Vec<Token>) {
-  if let Some(style) = space.take() {
-    tokens.push(Token::Space(style));
+    self.segments.push((character.to_string(), style));
   }
 }
 
@@ -171,6 +174,6 @@ pub fn width(text: &str) -> usize {
   return text.chars().map(char_width).sum();
 }
 
-pub fn char_width(ch: char) -> usize {
-  return UnicodeWidthChar::width(ch).unwrap_or(0);
+pub fn char_width(character: char) -> usize {
+  return UnicodeWidthChar::width(character).unwrap_or(0);
 }

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::io::stdout;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
 use ratatui::crossterm;
@@ -24,6 +24,7 @@ use crate::tui::Tui;
 
 const INPUT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const TICK_INTERVAL: Duration = Duration::from_millis(50);
+const MIN_REDRAW_INTERVAL: Duration = Duration::from_millis(16);
 
 enum Mode {
   Idle,
@@ -52,6 +53,7 @@ struct Adapter {
   predict_after_turn: bool,
   predict_enabled: bool,
   exiting: bool,
+  last_redraw: Instant,
 }
 
 pub async fn run(
@@ -82,6 +84,7 @@ pub async fn run(
     predict_after_turn: false,
     predict_enabled,
     exiting: false,
+    last_redraw: Instant::now(),
   };
 
   let setup = crossterm::execute!(stdout(), EnableMouseCapture)
@@ -135,8 +138,10 @@ impl Adapter {
       .context("Failed to register SIGTERM signal")?;
     let mut ticker = tokio::time::interval(TICK_INTERVAL);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut pending_redraw = false;
 
     loop {
+      let mut ticked = false;
       tokio::select! {
         event = self.client.recv() => {
           match event {
@@ -162,14 +167,26 @@ impl Adapter {
           self.shutdown().await;
           break;
         }
-        _ = ticker.tick() => {}
+        _ = ticker.tick() => ticked = true,
       }
 
-      self.process_mode().await?;
-      self.flush_pending_lines().await?;
+      let changed = self.process_mode().await?;
+      let flushed = self.flush_pending_lines().await?;
       self.process_cancel().await?;
       self.maybe_predict().await?;
-      self.redraw();
+      let wants_redraw = !ticked
+        || changed
+        || flushed
+        || self.tui.is_animating()
+        || pending_redraw;
+      if wants_redraw {
+        if self.last_redraw.elapsed() >= MIN_REDRAW_INTERVAL {
+          self.redraw();
+          pending_redraw = false;
+        } else {
+          pending_redraw = true;
+        }
+      }
 
       if self.exiting || !self.tui.is_running() {
         break;
@@ -515,14 +532,17 @@ impl Adapter {
     return Ok(false);
   }
 
-  async fn process_mode(&mut self) -> Result<()> {
+  async fn process_mode(&mut self) -> Result<bool> {
+    let mut changed = false;
     if !self.client.state().creating_session
       && let Some(session_id) = self.tui.take_session_request()
     {
+      changed = true;
       self.client.load_session(session_id).await?;
     }
 
     if matches!(self.mode, Mode::Sessions) && !self.tui.sessions_popup_open() {
+      changed = true;
       self.mode = Mode::Idle;
       if let Some(session_id) = self.tui.get_selected_session() {
         self.client.load_session(session_id).await?;
@@ -530,6 +550,7 @@ impl Adapter {
     } else if matches!(self.mode, Mode::Personas)
       && !self.tui.personas_popup_open()
     {
+      changed = true;
       self.mode = Mode::Idle;
       if let Some(name) = self.tui.get_selected_persona() {
         let session_id = self.client.state().visible_session();
@@ -537,6 +558,7 @@ impl Adapter {
       }
     } else if matches!(self.mode, Mode::Models) && !self.tui.models_popup_open()
     {
+      changed = true;
       self.mode = Mode::Idle;
       if let Some(model) = self.tui.get_selected_model() {
         let session_id = self.client.state().visible_session();
@@ -545,6 +567,7 @@ impl Adapter {
     } else if matches!(self.mode, Mode::Approval { .. })
       && !self.tui.confirm_popup_open()
     {
+      changed = true;
       let Mode::Approval {
         session_id,
         turn_id,
@@ -560,8 +583,8 @@ impl Adapter {
         .await?;
     }
 
-    self.open_next_approval();
-    return Ok(());
+    changed |= self.open_next_approval();
+    return Ok(changed);
   }
 
   async fn process_cancel(&mut self) -> Result<()> {
@@ -597,7 +620,8 @@ impl Adapter {
     return Ok(());
   }
 
-  async fn flush_pending_lines(&mut self) -> Result<()> {
+  async fn flush_pending_lines(&mut self) -> Result<bool> {
+    let mut flushed = false;
     while !self.client.state().creating_session
       && !self.client.state().is_pending()
       && !self.exiting
@@ -607,10 +631,11 @@ impl Adapter {
       let Some(line) = self.pending_lines.pop_front() else {
         break;
       };
+      flushed = true;
       self.refresh_queue_display();
       self.handle_line(&line).await?;
     }
-    return Ok(());
+    return Ok(flushed);
   }
 
   fn show_session(&mut self, session: &SessionView) {
@@ -663,15 +688,15 @@ impl Adapter {
     self.mode = Mode::Models;
   }
 
-  fn open_next_approval(&mut self) {
+  fn open_next_approval(&mut self) -> bool {
     if !matches!(self.mode, Mode::Idle)
       || self.tui.confirm_popup_open()
       || self.exiting
     {
-      return;
+      return false;
     }
     let Some(approval) = self.client.take_next_approval() else {
-      return;
+      return false;
     };
     self.tui.open_confirm_popup(approval.message);
     self.mode = Mode::Approval {
@@ -679,6 +704,7 @@ impl Adapter {
       turn_id: approval.turn_id,
       tool_call_id: approval.tool_call_id,
     };
+    return true;
   }
 
   async fn shutdown(&mut self) {
@@ -688,6 +714,7 @@ impl Adapter {
 
   fn redraw(&mut self) {
     self.terminal.draw(|frame| self.tui.draw(frame)).ok();
+    self.last_redraw = Instant::now();
   }
 }
 

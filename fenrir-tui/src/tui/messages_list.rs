@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 use ratatui::Frame;
 use ratatui::crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
+use ratatui::text::Line;
 use ratatui::widgets::{
-  List, ListItem, ListState, Scrollbar, ScrollbarOrientation, ScrollbarState,
+  Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState,
 };
 
 use crate::tui::message_item::{MessageItem, Role};
@@ -20,7 +21,7 @@ struct WorkingTimer {
 
 pub struct MessagesList {
   messages: Vec<MessageItem>,
-  list_state: ListState,
+  offset: usize,
   follow: bool,
   viewport_height: u16,
   line_count: usize,
@@ -36,7 +37,7 @@ impl MessagesList {
   pub fn new(expanded_reasoning: bool) -> Self {
     return Self {
       messages: Vec::new(),
-      list_state: ListState::default(),
+      offset: 0,
       follow: true,
       viewport_height: 0,
       line_count: 0,
@@ -53,6 +54,10 @@ impl MessagesList {
     return self.messages.is_empty();
   }
 
+  pub fn is_animating(&self) -> bool {
+    return self.working.is_some();
+  }
+
   pub fn start_working(&mut self, started_at: i64) {
     self.working = Some(WorkingTimer { started_at });
   }
@@ -62,7 +67,6 @@ impl MessagesList {
     let message =
       MessageItem::new(finished_in(duration_seconds), Role::Duration);
     self.messages.push(message);
-    self.select_last();
   }
 
   pub fn clear_working(&mut self) {
@@ -71,43 +75,45 @@ impl MessagesList {
 
   pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
     self.viewport_height = area.height;
-    let mut items: Vec<ListItem> = Vec::new();
     self.line_ranges.clear();
+    let mut line_starts = Vec::with_capacity(self.messages.len());
+    let mut line_count = 0;
     let last_index = self.messages.len().saturating_sub(1);
     for (index, message) in self.messages.iter_mut().enumerate() {
-      let start = items.len();
-      let lines = message.lines(area.width);
-      let end = start + lines.len();
-      items.extend(lines.iter().map(|line| ListItem::new(line.clone())));
-      self.line_ranges.push((index, start, end));
+      line_starts.push(line_count);
+      let height = message.lines(area.width).len();
+      self
+        .line_ranges
+        .push((index, line_count, line_count + height));
+      line_count += height;
       if index != last_index {
         message.clear_markdown_cache();
       }
     }
-    if let Some(working) = &self.working {
+
+    let working_lines = self.working.as_ref().map(|working| {
       let text = working_for(elapsed_seconds(working.started_at));
       let mut message = MessageItem::new(text, Role::Duration);
-      items.extend(
-        message
-          .lines(area.width)
-          .iter()
-          .map(|line| ListItem::new(line.clone())),
-      );
+      return message.lines(area.width).to_vec();
+    });
+    let working_start = line_count;
+    if let Some(lines) = &working_lines {
+      line_count += lines.len();
     }
-    self.line_count = items.len();
+
+    self.line_count = line_count;
+    let max_offset = self.max_offset();
     if self.follow {
-      self.set_offset(self.max_offset());
-      if self.line_count > 0 {
-        self.list_state.select(Some(self.line_count - 1));
-      } else {
-        self.list_state.select(None);
-      }
+      self.offset = max_offset;
     } else {
-      let offset = self.list_state.offset().min(self.max_offset());
-      self.set_offset(offset);
-      self.follow = offset >= self.max_offset();
+      self.offset = self.offset.min(max_offset);
+      self.follow = self.offset >= max_offset;
     }
-    let list_height = self.line_count.min(area.height as usize) as u16;
+
+    let visible_height = line_count
+      .saturating_sub(self.offset)
+      .min(area.height as usize);
+    let list_height = visible_height as u16;
     let list_area = Rect::new(
       area.x,
       area.y + area.height.saturating_sub(list_height),
@@ -115,17 +121,38 @@ impl MessagesList {
       list_height,
     );
     self.list_area = list_area;
-    frame.render_stateful_widget(
-      List::new(items),
-      list_area,
-      &mut self.list_state,
-    );
+
+    if visible_height > 0 {
+      let start = self.offset;
+      let end = start + visible_height;
+      let mut lines: Vec<Line<'static>> = Vec::with_capacity(visible_height);
+      for (index, message) in self.messages.iter_mut().enumerate() {
+        let message_start = line_starts[index];
+        let message_end =
+          line_starts.get(index + 1).copied().unwrap_or(working_start);
+        if message_end <= start || message_start >= end {
+          continue;
+        }
+        let from = start.saturating_sub(message_start);
+        let to = (end - message_start).min(message_end - message_start);
+        lines.extend_from_slice(&message.lines(area.width)[from..to]);
+      }
+      if let Some(working_lines) = &working_lines {
+        let from = start.saturating_sub(working_start);
+        let to = end.saturating_sub(working_start).min(working_lines.len());
+        if from < to {
+          lines.extend_from_slice(&working_lines[from..to]);
+        }
+      }
+      frame.render_widget(Paragraph::new(lines), list_area);
+    }
+
     let viewport_height = area.height as usize;
-    if self.line_count > viewport_height {
-      let scrollbar_length = self.line_count - viewport_height + 1;
+    if line_count > viewport_height {
+      let scrollbar_length = line_count - viewport_height + 1;
       let mut scrollbar_state = ScrollbarState::new(scrollbar_length)
         .viewport_content_length(viewport_height)
-        .position(self.list_state.offset());
+        .position(self.offset);
       frame.render_stateful_widget(
         Scrollbar::new(ScrollbarOrientation::VerticalRight)
           .begin_symbol(None)
@@ -133,12 +160,6 @@ impl MessagesList {
         area,
         &mut scrollbar_state,
       );
-    }
-  }
-
-  fn select_last(&mut self) {
-    if self.follow && !self.messages.is_empty() {
-      self.list_state.select_last();
     }
   }
 
@@ -163,7 +184,7 @@ impl MessagesList {
       return;
     }
     let visible_row = (row - self.list_area.y) as usize;
-    let line = self.list_state.offset() + visible_row;
+    let line = self.offset + visible_row;
     let index = self
       .line_ranges
       .iter()
@@ -183,49 +204,38 @@ impl MessagesList {
       .saturating_sub(self.viewport_height as usize);
   }
 
-  fn set_offset(&mut self, offset: usize) {
-    *self.list_state.offset_mut() = offset;
-    self.list_state.select(Some(offset));
-  }
-
   fn scroll_older(&mut self) {
-    let offset = self.list_state.offset().saturating_sub(1);
-    self.set_offset(offset);
+    self.offset = self.offset.saturating_sub(1);
     self.follow = false;
   }
 
   fn scroll_newer(&mut self) {
     let max_offset = self.max_offset();
-    let offset = (self.list_state.offset() + 1).min(max_offset);
-    self.set_offset(offset);
-    self.follow = offset >= max_offset;
+    self.offset = (self.offset + 1).min(max_offset);
+    self.follow = self.offset >= max_offset;
   }
 
   pub fn scroll_page_older(&mut self) {
     let amount = (self.viewport_height / 2).max(1) as usize;
-    let offset = self.list_state.offset().saturating_sub(amount);
-    self.set_offset(offset);
+    self.offset = self.offset.saturating_sub(amount);
     self.follow = false;
   }
 
   pub fn scroll_page_newer(&mut self) {
     let amount = (self.viewport_height / 2).max(1) as usize;
     let max_offset = self.max_offset();
-    let offset = (self.list_state.offset() + amount).min(max_offset);
-    self.set_offset(offset);
-    self.follow = offset >= max_offset;
+    self.offset = (self.offset + amount).min(max_offset);
+    self.follow = self.offset >= max_offset;
   }
 
   pub fn add_message(&mut self, message: String) {
     let message = MessageItem::new(message, Role::User);
     self.messages.push(message);
-    self.select_last();
   }
 
   pub fn add_error(&mut self, message: String) {
     let message = MessageItem::new(message, Role::Error);
     self.messages.push(message);
-    self.select_last();
   }
 
   pub fn add_tool_call(
@@ -250,7 +260,6 @@ impl MessagesList {
     if let Some(task) = task {
       self.add_subagent_task(&task);
     }
-    self.select_last();
   }
 
   pub fn add_tool_result(&mut self, id: String, result: String, error: bool) {
@@ -259,18 +268,23 @@ impl MessagesList {
       return;
     }
     self.subagent_streams.remove(&id);
-    if let Some(call) =
-      self.messages.iter_mut().rev().find(|message| {
-        message.depth() == 0 && message.is_pending_tool_call(&id)
-      })
-    {
+    if let Some(call) = self.pending_tool_call(0, &id) {
       call.push_tool_result(result, error);
     } else {
       let message =
         MessageItem::new(result, Role::ToolResult).with_error(error);
       self.messages.push(message);
     }
-    self.select_last();
+  }
+
+  fn pending_tool_call(
+    &mut self,
+    depth: u16,
+    id: &str,
+  ) -> Option<&mut MessageItem> {
+    return self.messages.iter_mut().rev().find(|message| {
+      message.depth() == depth && message.is_pending_tool_call(id)
+    });
   }
 
   pub fn add_subagent_token(
@@ -324,7 +338,6 @@ impl MessagesList {
         }
       }
     }
-    self.select_last();
   }
 
   pub fn add_subagent_tool_call(
@@ -340,7 +353,6 @@ impl MessagesList {
     let message =
       MessageItem::new_tool_call(id, name, arguments, preview).with_depth(1);
     self.messages.push(message);
-    self.select_last();
   }
 
   pub fn add_subagent_tool_result(
@@ -352,11 +364,7 @@ impl MessagesList {
   ) {
     self.finish_subagent_reasoning(tool_call_id);
     self.subagent_streams.remove(tool_call_id);
-    if let Some(call) =
-      self.messages.iter_mut().rev().find(|message| {
-        message.depth() == 1 && message.is_pending_tool_call(&id)
-      })
-    {
+    if let Some(call) = self.pending_tool_call(1, &id) {
       call.push_tool_result(result, error);
     } else {
       let message = MessageItem::new(result, Role::ToolResult)
@@ -364,7 +372,6 @@ impl MessagesList {
         .with_depth(1);
       self.messages.push(message);
     }
-    self.select_last();
   }
 
   pub fn add_subagent_retry(
@@ -384,7 +391,6 @@ impl MessagesList {
     )
     .with_depth(1);
     self.messages.push(message);
-    self.select_last();
   }
 
   pub fn add_subagent_report(
@@ -421,7 +427,6 @@ impl MessagesList {
   pub fn add_summary(&mut self, summary: String) {
     let message = MessageItem::new(summary, Role::Compaction);
     self.messages.push(message);
-    self.select_last();
   }
 
   pub fn ensure_reasoning_line(&mut self) {
@@ -433,7 +438,6 @@ impl MessagesList {
       let message = MessageItem::new(String::new(), Role::Reasoning)
         .with_expanded(self.expanded_reasoning);
       self.messages.push(message);
-      self.select_last();
     }
   }
 
@@ -446,7 +450,6 @@ impl MessagesList {
     {
       let message = MessageItem::new(String::new(), Role::Assistant);
       self.messages.push(message);
-      self.select_last();
     }
   }
 
@@ -485,7 +488,6 @@ impl MessagesList {
       let message = MessageItem::new(text.to_string(), Role::Assistant);
       self.messages.push(message);
     }
-    self.select_last();
   }
 
   pub fn update_messages(&mut self, messages: Option<&[Message]>) {
@@ -589,7 +591,6 @@ impl MessagesList {
         i += 1;
       }
     }
-    self.select_last();
   }
 }
 
