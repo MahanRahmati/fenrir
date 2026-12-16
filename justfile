@@ -37,6 +37,10 @@ tui:
 serve:
 	cargo run -- serve
 
+# Start the GUI
+gui:
+	cargo run -- gui
+
 # Install the release binary
 install:
 	cargo install --path . --locked

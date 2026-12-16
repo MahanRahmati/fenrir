@@ -23,6 +23,8 @@ pub enum Commands {
   },
   /// Run the application in TUI mode
   Tui,
+  /// Run the application in GUI mode
+  Gui,
   /// Run the application as an HTTP server
   Serve,
 }

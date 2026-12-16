@@ -57,6 +57,7 @@ async fn main() {
       }
     }
     Some(Commands::Tui) => run_tui(config).await,
+    Some(Commands::Gui) => run_gui().await,
     Some(Commands::Serve) => run_server(config).await,
     None => run_cli(config).await,
   };
@@ -94,6 +95,10 @@ async fn run_server(config: Config) -> Result<()> {
   set_print_enabled(true);
   let broker = start_broker(&config).await?;
   return fenrir_server::run(&broker, config.server).await;
+}
+
+async fn run_gui() -> Result<()> {
+  return fenrir_gui::run();
 }
 
 async fn run_cli(config: Config) -> Result<()> {
