@@ -3,8 +3,8 @@ use ratatui::widgets::Paragraph;
 
 use crate::tui::spinner::Spinner;
 use fenrir_core::provider_manager::ChatUsage;
+use fenrir_core::utils::path;
 use fenrir_core::utils::usage::format_usage;
-use fenrir_core::utils::xdg;
 
 enum State {
   Idle,
@@ -92,19 +92,9 @@ impl StatusLine {
     self.retry = None;
   }
 
-  fn to_relative_path(path: &str) -> String {
-    if let Some(home) = xdg::home_dir()
-      && let Some(home_str) = home.to_str()
-      && path.starts_with(home_str)
-    {
-      return format!("~{}", &path[home_str.len()..]);
-    }
-    return path.to_string();
-  }
-
   fn left_label(&self, sidebar_open: bool) -> String {
     let State::Processing(spinner) = &self.state else {
-      return Self::to_relative_path(&self.cwd);
+      return path::to_relative_path(&self.cwd);
     };
     let retry = self.retry.as_ref().map(|retry| {
       format!(
@@ -113,7 +103,7 @@ impl StatusLine {
       )
     });
     if sidebar_open {
-      return retry.unwrap_or_else(|| Self::to_relative_path(&self.cwd));
+      return retry.unwrap_or_else(|| path::to_relative_path(&self.cwd));
     }
     let spinner = spinner.frame();
     return match retry {

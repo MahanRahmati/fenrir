@@ -49,3 +49,13 @@ fn normalize(path: &Path) -> PathBuf {
   }
   return result;
 }
+
+pub fn to_relative_path(path: &str) -> String {
+  if let Some(home) = xdg::home_dir()
+    && let Some(home) = home.to_str()
+    && path.starts_with(home)
+  {
+    return format!("~{}", &path[home.len()..]);
+  }
+  return path.to_string();
+}

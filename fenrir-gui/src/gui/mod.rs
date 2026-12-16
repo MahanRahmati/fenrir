@@ -1,20 +1,19 @@
-use gpui::{
-  Context, IntoElement, ParentElement, Render, Styled, Window, div, rgb,
-};
+mod colors;
+mod statusline;
+
+use gpui::{Context, IntoElement, ParentElement, Render, Styled, Window, div};
+
+use crate::gui::statusline::StatusLine;
 
 pub struct Gui {
-  text: &'static str,
+  statusline: StatusLine,
 }
 
 impl Gui {
-  pub fn new() -> Self {
-    return Self::default();
-  }
-}
-
-impl Default for Gui {
-  fn default() -> Self {
-    return Self { text: "Fenrir" };
+  pub fn new(cwd: &str) -> Self {
+    return Self {
+      statusline: StatusLine::new(cwd),
+    };
   }
 }
 
@@ -24,13 +23,11 @@ impl Render for Gui {
     _window: &mut Window,
     _cx: &mut Context<Self>,
   ) -> impl IntoElement {
-    div()
+    return div()
       .size_full()
       .flex()
-      .items_center()
-      .justify_center()
-      .text_2xl()
-      .text_color(rgb(0xffffff))
-      .child(self.text)
+      .flex_col()
+      .child(div().flex_1())
+      .child(self.statusline.render());
   }
 }
