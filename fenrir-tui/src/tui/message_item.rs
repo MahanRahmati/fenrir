@@ -1,4 +1,6 @@
-use fenrir_core::tool_view::{ToolCallView, tool_call_view, tool_result_label};
+use fenrir_core::tool_view::{
+  ToolCallView, tool_call_view, tool_result_boxed, tool_result_label,
+};
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
@@ -314,16 +316,24 @@ impl MessageItem {
     if let Some((result, error)) = &self.tool_result
       && (view.show_result || *error)
     {
-      let style = if *error {
-        Style::default().fg(Color::Red)
+      let result_lines: Vec<Line<'static>> = result
+        .lines()
+        .map(|line| Line::from(line.to_string()))
+        .collect();
+      let boxed = !*error
+        && !result.is_empty()
+        && self.tool_name.as_deref().is_some_and(tool_result_boxed);
+      if boxed {
+        lines.extend(boxed_lines(result_lines, width));
       } else {
-        Style::default().dim()
-      };
-      lines.extend(
-        result
-          .lines()
-          .map(|line| Line::from(line.to_string()).patch_style(style)),
-      );
+        let style = if *error {
+          Style::default().fg(Color::Red)
+        } else {
+          Style::default().dim()
+        };
+        lines
+          .extend(result_lines.into_iter().map(|line| line.patch_style(style)));
+      }
     }
     return lines;
   }

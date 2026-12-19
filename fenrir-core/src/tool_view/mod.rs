@@ -100,6 +100,10 @@ pub fn tool_call_view(
   });
 }
 
+pub fn tool_result_boxed(name: &str) -> bool {
+  return name == SHELL_TOOL_NAME;
+}
+
 pub fn tool_result_label(
   name: &str,
   view: &ToolCallView,
