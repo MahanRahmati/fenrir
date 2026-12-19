@@ -1,16 +1,17 @@
-mod parse;
 mod wrap;
 
+use fenrir_core::markdown::{
+  Alignment, Block, Inline, List, ListItem, Table, blocks,
+};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
-use self::parse::{Alignment, Block, Inline, List, ListItem, Table};
 use super::icon::*;
 
 pub fn render(markdown: &str, width: u16) -> Vec<Line<'static>> {
   let width = width.max(1) as usize;
   let mut lines = Vec::new();
-  render_blocks(&parse::blocks(markdown), width, &mut lines);
+  render_blocks(&blocks(markdown), width, &mut lines);
   trim_blank_lines(&mut lines);
   return lines;
 }
@@ -41,7 +42,7 @@ impl Renderer {
       self.width = width;
       self.clear();
     }
-    let blocks = parse::blocks(markdown);
+    let blocks = blocks(markdown);
     let shared = self
       .blocks
       .iter()

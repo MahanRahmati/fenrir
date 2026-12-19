@@ -1,6 +1,7 @@
-use super::{TOOL_CALL_ICON, ToolCallView};
-use fenrir_core::tool_manager::tool::parse_tool_params;
-use fenrir_core::tool_manager::{ToolPreviewLine, ToolPreviewLineKind};
+use super::ToolCallView;
+use crate::tool_manager::tool::parse_tool_params;
+use crate::tool_manager::{ToolPreviewLine, ToolPreviewLineKind};
+use crate::tool_view::TOOL_CALL_ICON;
 
 const EMPTY_FILE_BODY: &str = "(empty file)";
 

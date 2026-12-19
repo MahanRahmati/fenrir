@@ -1,5 +1,6 @@
-use super::{TOOL_CALL_ICON, ToolCallView};
-use fenrir_core::tool_manager::tool::parse_tool_params;
+use super::ToolCallView;
+use crate::tool_manager::tool::parse_tool_params;
+use crate::tool_view::TOOL_CALL_ICON;
 
 const ACTION_OPEN_URL: &str = "open_url";
 const ACTION_SAVE_AS_PDF: &str = "save_as_pdf";

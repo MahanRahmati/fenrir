@@ -1,9 +1,9 @@
+use fenrir_core::tool_view::{ToolCallView, tool_call_view, tool_result_label};
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
 use crate::tui::container::Container;
 use crate::tui::markdown;
-use crate::tui::tool_view::{ToolCallView, tool_call_view, tool_result_label};
 use crate::tui::{HORIZONTAL_PADDING, TOP_PADDING};
 use fenrir_core::tool_manager::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,

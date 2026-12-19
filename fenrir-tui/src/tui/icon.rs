@@ -1,7 +1,6 @@
 pub const TASK_DONE_ICON: &str = "■";
 pub const TASK_TODO_ICON: &str = "□";
 pub const BULLET_ICON: &str = "●";
-pub const TOOL_CALL_ICON: &str = "●";
 pub const STATUS_ICON: &str = "●";
 pub const BORDER_HORIZONTAL: &str = "─";
 pub const BORDER_VERTICAL: &str = "│";

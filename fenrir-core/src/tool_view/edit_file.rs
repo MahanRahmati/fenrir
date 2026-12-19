@@ -1,6 +1,7 @@
-use super::{TOOL_CALL_ICON, ToolCallView};
-use fenrir_core::tool_manager::tool::parse_tool_params;
-use fenrir_core::tool_manager::{ToolPreview, ToolPreviewLine};
+use super::ToolCallView;
+use crate::tool_manager::tool::parse_tool_params;
+use crate::tool_manager::{ToolPreview, ToolPreviewLine};
+use crate::tool_view::TOOL_CALL_ICON;
 
 pub fn view(
   arguments: &str,

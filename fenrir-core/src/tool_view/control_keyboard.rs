@@ -1,6 +1,7 @@
-use super::{TOOL_CALL_ICON, ToolCallView};
-use fenrir_core::tool_manager::task_summary;
-use fenrir_core::tool_manager::tool::parse_tool_params;
+use super::ToolCallView;
+use crate::tool_manager::task_summary;
+use crate::tool_manager::tool::parse_tool_params;
+use crate::tool_view::TOOL_CALL_ICON;
 
 const ACTION_TYPE: &str = "type";
 const ACTION_KEY: &str = "key";

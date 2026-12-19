@@ -1,4 +1,5 @@
-use super::{TOOL_CALL_ICON, ToolCallView};
+use super::ToolCallView;
+use crate::tool_view::TOOL_CALL_ICON;
 
 const RESULT_PREFIX: &str = "Current date: ";
 

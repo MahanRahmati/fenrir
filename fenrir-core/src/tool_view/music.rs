@@ -1,5 +1,6 @@
-use super::{TOOL_CALL_ICON, ToolCallView};
-use fenrir_core::tool_manager::tool::{ToolParams, parse_tool_params};
+use super::ToolCallView;
+use crate::tool_manager::tool::{ToolParams, parse_tool_params};
+use crate::tool_view::TOOL_CALL_ICON;
 
 pub fn view(arguments: &str) -> Option<ToolCallView> {
   let params = parse_tool_params(arguments);

@@ -21,7 +21,7 @@ mod todo_list;
 mod weather;
 mod write_file;
 
-use fenrir_core::tool_manager::{
+use crate::tool_manager::{
   BROWSER_TOOL_NAME, CONTROL_KEYBOARD_TOOL_NAME, DATE_TIME_TOOL_NAME,
   DDG_TOOL_NAME, EDIT_FILE_TOOL_NAME, FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME,
   GIT_TOOL_NAME, GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME,
@@ -32,7 +32,7 @@ use fenrir_core::tool_manager::{
   WRITE_FILE_TOOL_NAME,
 };
 
-use crate::tui::icon::TOOL_CALL_ICON;
+pub const TOOL_CALL_ICON: &str = "●";
 
 #[derive(Debug, PartialEq)]
 pub struct ToolCallView {
