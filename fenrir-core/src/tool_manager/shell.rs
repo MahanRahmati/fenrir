@@ -55,7 +55,7 @@ impl Tool for ShellTool {
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let output =
       process::run(&program, &arg_refs, Some(Path::new(context.cwd))).await?;
-    let text = format_output(&output);
+    let text = format_output(&output, context.config.shell.output_max_bytes);
     if !output.exit_code.is_success() {
       if text.is_empty() {
         bail!("Command failed");
@@ -108,7 +108,7 @@ fn parse_args(params: &ToolParams) -> Result<Vec<String>> {
   return Ok(args);
 }
 
-fn format_output(output: &process::Output) -> String {
+fn format_output(output: &process::Output, max_bytes: usize) -> String {
   let mut parts = Vec::new();
   let stdout = output.stdout.trim_end();
   if !stdout.is_empty() {
@@ -118,5 +118,44 @@ fn format_output(output: &process::Output) -> String {
   if !stderr.is_empty() {
     parts.push(stderr);
   }
-  return parts.join("\n");
+  return truncate_output(&parts.join("\n"), max_bytes);
+}
+
+fn truncate_output(text: &str, max_bytes: usize) -> String {
+  if max_bytes == 0 {
+    return String::new();
+  }
+  if text.len() <= max_bytes {
+    return text.to_string();
+  }
+  let reserve = format!("\n[... {} bytes omitted ...]\n", text.len()).len();
+  let budget = max_bytes.saturating_sub(reserve);
+  let start_budget = budget / 2;
+  let end_budget = budget - start_budget;
+  let start = &text[..floor_char_boundary(text, start_budget)];
+  let end_start =
+    ceil_char_boundary(text, text.len().saturating_sub(end_budget));
+  let omitted = end_start - start.len();
+  let end = &text[end_start..];
+  return format!("{start}\n[... {omitted} bytes omitted ...]\n{end}");
+}
+
+fn floor_char_boundary(text: &str, mut index: usize) -> usize {
+  if index >= text.len() {
+    return text.len();
+  }
+  while index > 0 && !text.is_char_boundary(index) {
+    index -= 1;
+  }
+  return index;
+}
+
+fn ceil_char_boundary(text: &str, mut index: usize) -> usize {
+  if index >= text.len() {
+    return text.len();
+  }
+  while index < text.len() && !text.is_char_boundary(index) {
+    index += 1;
+  }
+  return index;
 }

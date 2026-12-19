@@ -22,6 +22,7 @@ pub struct Config {
   pub subagent: SubagentConfig,
   pub server: ServerConfig,
   pub network: NetworkConfig,
+  pub shell: ShellConfig,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -225,6 +226,20 @@ impl Default for ServerConfig {
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
+pub struct ShellConfig {
+  pub output_max_bytes: usize,
+}
+
+impl Default for ShellConfig {
+  fn default() -> Self {
+    return Self {
+      output_max_bytes: 32768,
+    };
+  }
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
 pub struct NetworkConfig {
   pub connect_timeout_seconds: u64,
   pub request_timeout_seconds: u64,
@@ -281,6 +296,9 @@ impl Config {
     }
     if !(config.compaction.ratio > 0.0 && config.compaction.ratio <= 1.0) {
       bail!("compaction.ratio must be greater than 0 and at most 1");
+    }
+    if config.shell.output_max_bytes == 0 {
+      bail!("shell.output_max_bytes must be greater than 0");
     }
     return Ok(config);
   }
