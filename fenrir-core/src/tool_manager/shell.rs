@@ -55,7 +55,14 @@ impl Tool for ShellTool {
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let output =
       process::run(&program, &arg_refs, Some(Path::new(context.cwd))).await?;
-    return Ok(format_output(&output));
+    let text = format_output(&output);
+    if !output.exit_code.is_success() {
+      if text.is_empty() {
+        bail!("Command failed");
+      }
+      bail!("{text}");
+    }
+    return Ok(text);
   }
 }
 
