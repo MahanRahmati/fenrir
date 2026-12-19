@@ -1,0 +1,115 @@
+use std::path::Path;
+
+use anyhow::{Context, Result, bail};
+
+use crate::tool_manager::helpers::get_param;
+use crate::tool_manager::tool::{Tool, ToolContext, ToolParams};
+use crate::utils::process;
+
+pub const SHELL_TOOL_NAME: &str = "shell";
+
+pub struct ShellTool;
+
+#[async_trait::async_trait]
+impl Tool for ShellTool {
+  fn name(&self) -> &str {
+    return SHELL_TOOL_NAME;
+  }
+
+  fn description(&self) -> &str {
+    return "Run a program with arguments in the current working directory. There is no shell: pipes, redirections, globs, and variable expansion do not work.";
+  }
+
+  fn parameters(&self) -> serde_json::Value {
+    return serde_json::json!({
+      "type": "object",
+      "properties": {
+        "program": {
+          "type": "string",
+          "description": "Program to execute"
+        },
+        "args": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Arguments passed to the program"
+        }
+      },
+      "required": ["program"],
+    });
+  }
+
+  fn is_read_only(&self) -> bool {
+    return false;
+  }
+
+  async fn execute(
+    &self,
+    params: ToolParams,
+    context: &mut ToolContext<'_>,
+  ) -> Result<String> {
+    let program = get_param::<String>(&params, SHELL_TOOL_NAME, "program")?;
+    if program.trim().is_empty() {
+      bail!("Parameter 'program' for shell must not be empty");
+    }
+    let args = parse_args(&params)?;
+    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let output =
+      process::run(&program, &arg_refs, Some(Path::new(context.cwd))).await?;
+    return Ok(format_output(&output));
+  }
+}
+
+pub fn format_command(params: &ToolParams) -> String {
+  let program = params
+    .get("program")
+    .map(String::as_str)
+    .filter(|value| !value.trim().is_empty())
+    .unwrap_or("(missing program)");
+  let args = parse_args(params).unwrap_or_default();
+  if args.is_empty() {
+    return program.to_string();
+  }
+  let args: Vec<String> = args.iter().map(|arg| quote_arg(arg)).collect();
+  return format!("{program} {}", args.join(" "));
+}
+
+fn quote_arg(arg: &str) -> String {
+  if arg.is_empty()
+    || arg
+      .chars()
+      .any(|c| c.is_whitespace() || c == '"' || c == '\'')
+  {
+    return format!("\"{}\"", arg.replace('\\', "\\\\").replace('"', "\\\""));
+  }
+  return arg.to_string();
+}
+
+fn parse_args(params: &ToolParams) -> Result<Vec<String>> {
+  let Some(raw) = params.get("args") else {
+    return Ok(Vec::new());
+  };
+  if raw.trim().is_empty() {
+    return Ok(Vec::new());
+  }
+  let value: serde_json::Value = serde_json::from_str(raw)
+    .context("Parameter 'args' for shell must be an array of strings")?;
+  if value.is_null() {
+    return Ok(Vec::new());
+  }
+  let args: Vec<String> = serde_json::from_value(value)
+    .context("Parameter 'args' for shell must be an array of strings")?;
+  return Ok(args);
+}
+
+fn format_output(output: &process::Output) -> String {
+  let mut parts = Vec::new();
+  let stdout = output.stdout.trim_end();
+  if !stdout.is_empty() {
+    parts.push(stdout);
+  }
+  let stderr = output.stderr.trim_end();
+  if !stderr.is_empty() {
+    parts.push(stderr);
+  }
+  return parts.join("\n");
+}

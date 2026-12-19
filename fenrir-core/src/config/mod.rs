@@ -123,6 +123,7 @@ pub struct PermissionsConfig {
   pub weather: bool,
   pub git: bool,
   pub skill: bool,
+  pub shell: bool,
 }
 
 impl Default for PermissionsConfig {
@@ -149,6 +150,7 @@ impl Default for PermissionsConfig {
       weather: true,
       git: true,
       skill: true,
+      shell: true,
     };
   }
 }

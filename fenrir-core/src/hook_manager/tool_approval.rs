@@ -7,6 +7,7 @@ use crate::hook_manager::hook::{
   HookContext, HookDecision, PreToolHook, ToolCallContext,
 };
 use crate::session_manager::{ToolApprovalRequest, ToolApprovalStatus};
+use crate::tool_manager::{SHELL_TOOL_NAME, format_command};
 use crate::utils::path::is_path_within;
 use crate::vlog;
 
@@ -39,37 +40,41 @@ impl PreToolHook for ToolApprovalHook {
       };
     }
 
-    let Some(is_read_only) = tool_call.is_read_only else {
-      return HookDecision::Allow;
-    };
-
-    if is_read_only {
-      return HookDecision::Allow;
-    }
-
-    let Some(path) = tool_call.params.get("path") else {
-      return HookDecision::Allow;
-    };
-
-    let cwd = Path::new(context.cwd);
-    let cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
-
-    if is_path_within(path, &cwd) {
-      return HookDecision::Allow;
-    }
-
-    if context.config.general.restrict_write_tools_to_cwd {
-      return HookDecision::Deny {
-        reason: format!(
-          "Tool '{}' was blocked: the target path '{}' is outside the current working directory. Tools are restricted to the current working directory; retry with a path inside it.",
-          tool_call.name, path
-        ),
-        error: true,
+    let message = if tool_call.name == SHELL_TOOL_NAME {
+      format!("Run command: {}", format_command(tool_call.params))
+    } else {
+      let Some(is_read_only) = tool_call.is_read_only else {
+        return HookDecision::Allow;
       };
-    }
 
-    let message =
-      format!("Tool \"{}\" wants to access: {}", tool_call.name, path);
+      if is_read_only {
+        return HookDecision::Allow;
+      }
+
+      let Some(path) = tool_call.params.get("path") else {
+        return HookDecision::Allow;
+      };
+
+      let cwd = Path::new(context.cwd);
+      let cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
+
+      if is_path_within(path, &cwd) {
+        return HookDecision::Allow;
+      }
+
+      if context.config.general.restrict_write_tools_to_cwd {
+        return HookDecision::Deny {
+          reason: format!(
+            "Tool '{}' was blocked: the target path '{}' is outside the current working directory. Tools are restricted to the current working directory; retry with a path inside it.",
+            tool_call.name, path
+          ),
+          error: true,
+        };
+      }
+
+      format!("Tool \"{}\" wants to access: {}", tool_call.name, path)
+    };
+
     let message = if context.is_subagent {
       format!("[subagent] {message}")
     } else {

@@ -30,8 +30,8 @@ use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
 use crate::tool_manager::tool::ToolSpec;
 use crate::tool_manager::{
-  EDIT_FILE_TOOL_NAME, GOAL_CHECK_TOOL_NAME, SUBAGENT_TOOL_NAME,
-  TODO_LIST_TOOL_NAME, WRITE_FILE_TOOL_NAME,
+  EDIT_FILE_TOOL_NAME, GOAL_CHECK_TOOL_NAME, SHELL_TOOL_NAME,
+  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME, WRITE_FILE_TOOL_NAME,
 };
 use crate::utils::datetime::get_current_datetime;
 use crate::vlog;
@@ -40,6 +40,7 @@ const TOOLS: &str = "Use tools when appropriate.";
 const EDIT: &str = "Before editing files, read them with `append_loc=true` for accurate line numbers. Prefer many small edits over one large one.";
 const GOAL: &str = "When a task needs more than one trivial step, call `subagent` before you read, list, search, inspect project context, or edit. Delegate when the task spans multiple files or areas, needs exploration or research, takes several steps or changes, or would produce more output than fits in the conversation. Do trivial work yourself: one lookup, one known file, or a one-line answer. Start a todo list first if the task has several steps. Split independent work across subagents. When a subagent returns, call `goal_check` with the goal before you report. If the judge lists gaps, add them to the goal and call `subagent` again. Report to the user only after the judge confirms the goal is achieved.";
 const TODO_LIST: &str = "For complex multi-step work, maintain a todo list with `todo_list`: keep exactly one item in_progress at a time, mark items completed as you go, and update the list after each step.";
+const SHELL: &str = "Use shell for commands that existing tools do not cover and prefer dedicated tools over shell commands as much as possible.";
 const VERIFY: &str = "After making changes, verify they work.";
 const CWD_RESTRICTED: &str = "Tools are restricted to the current working directory. Always use paths within the current directory; paths outside the current working directory are blocked.";
 const FORMAT_LEAD: &str = "Lead with the next action: a command, path, or snippet, not context or a plan. Example: `Edit src/main.rs:22` to update cli input.";
@@ -451,6 +452,11 @@ impl Prompt {
       && persona.allowed_tools().allows(TODO_LIST_TOOL_NAME)
     {
       guidelines.push(TODO_LIST);
+    }
+    if config.permissions.shell
+      && persona.allowed_tools().allows(SHELL_TOOL_NAME)
+    {
+      guidelines.push(SHELL);
     }
     if kind == PromptKind::Chat {
       guidelines.push(FORMAT_LEAD);

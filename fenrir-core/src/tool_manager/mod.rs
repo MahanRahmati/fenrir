@@ -18,6 +18,7 @@ mod read_file;
 mod read_pdf;
 mod remove_file;
 mod screenshot;
+mod shell;
 mod skill;
 mod subagent;
 mod todo_list;
@@ -71,6 +72,8 @@ pub use crate::tool_manager::remove_file::REMOVE_FILE_TOOL_NAME;
 use crate::tool_manager::remove_file::RemoveFileTool;
 pub use crate::tool_manager::screenshot::SCREENSHOT_TOOL_NAME;
 use crate::tool_manager::screenshot::ScreenshotTool;
+use crate::tool_manager::shell::ShellTool;
+pub use crate::tool_manager::shell::{SHELL_TOOL_NAME, format_command};
 pub use crate::tool_manager::skill::SKILL_TOOL_NAME;
 use crate::tool_manager::skill::SkillTool;
 pub use crate::tool_manager::subagent::SUBAGENT_TOOL_NAME;
@@ -158,6 +161,9 @@ impl ToolManager {
     }
     if config.permissions.skill && skills.has_model_invocable() {
       tools.push(Box::new(SkillTool::new(&skills)));
+    }
+    if config.permissions.shell {
+      tools.push(Box::new(ShellTool));
     }
     if !is_subagent && config.subagent.enabled {
       tools.push(Box::new(SubagentTool));
