@@ -33,10 +33,36 @@ pub async fn run(
   args: &[&str],
   cwd: Option<&Path>,
 ) -> Result<Output> {
+  return run_command(program, args, cwd, None).await;
+}
+
+pub async fn run_with_allowed_env(
+  program: &str,
+  args: &[&str],
+  cwd: Option<&Path>,
+  env_vars: &[&str],
+) -> Result<Output> {
+  return run_command(program, args, cwd, Some(env_vars)).await;
+}
+
+async fn run_command(
+  program: &str,
+  args: &[&str],
+  cwd: Option<&Path>,
+  env_vars: Option<&[&str]>,
+) -> Result<Output> {
   let mut command = Command::new(program);
   command.args(args);
   if let Some(cwd) = cwd {
     command.current_dir(cwd);
+  }
+  if let Some(env_vars) = env_vars {
+    command.env_clear();
+    for name in env_vars {
+      if let Some(value) = std::env::var_os(name) {
+        command.env(name, value);
+      }
+    }
   }
   let output = command
     .stdout(Stdio::piped())

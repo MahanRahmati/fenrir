@@ -8,6 +8,9 @@ use crate::utils::process;
 
 pub const SHELL_TOOL_NAME: &str = "shell";
 
+const SHELL_ENV_VARS: &[&str] =
+  &["PATH", "HOME", "USER", "TERM", "LANG", "TMPDIR"];
+
 pub struct ShellTool;
 
 #[async_trait::async_trait]
@@ -53,8 +56,13 @@ impl Tool for ShellTool {
     }
     let args = parse_args(&params)?;
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    let output =
-      process::run(&program, &arg_refs, Some(Path::new(context.cwd))).await?;
+    let output = process::run_with_allowed_env(
+      &program,
+      &arg_refs,
+      Some(Path::new(context.cwd)),
+      SHELL_ENV_VARS,
+    )
+    .await?;
     let text = format_output(&output, context.config.shell.output_max_bytes);
     if !output.exit_code.is_success() {
       if text.is_empty() {
