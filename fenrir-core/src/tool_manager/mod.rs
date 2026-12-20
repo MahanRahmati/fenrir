@@ -73,7 +73,9 @@ use crate::tool_manager::remove_file::RemoveFileTool;
 pub use crate::tool_manager::screenshot::SCREENSHOT_TOOL_NAME;
 use crate::tool_manager::screenshot::ScreenshotTool;
 use crate::tool_manager::shell::ShellTool;
-pub use crate::tool_manager::shell::{SHELL_TOOL_NAME, format_command};
+pub use crate::tool_manager::shell::{
+  SHELL_TOOL_NAME, denied_reason, format_command,
+};
 pub use crate::tool_manager::skill::SKILL_TOOL_NAME;
 use crate::tool_manager::skill::SkillTool;
 pub use crate::tool_manager::subagent::SUBAGENT_TOOL_NAME;

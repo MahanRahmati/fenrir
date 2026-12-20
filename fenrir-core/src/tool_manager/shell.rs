@@ -66,6 +66,29 @@ impl Tool for ShellTool {
   }
 }
 
+const DENIED_WRAPPERS: &[&str] = &["env", "xargs", "nohup", "timeout", "nice"];
+
+pub fn denied_reason(params: &ToolParams) -> Option<String> {
+  let program = params.get("program")?;
+  let name = program.rsplit('/').next().unwrap_or(program);
+  if DENIED_WRAPPERS.contains(&name) {
+    return Some(format!("Denied: {name} is not allowed."));
+  }
+  let tool = match name {
+    "cat" | "head" | "tail" | "less" | "more" => "read_file",
+    "ls" | "tree" | "exa" => "list_directories",
+    "find" | "fd" => "find_file",
+    "grep" | "rg" | "ag" | "ack" => "find_text",
+    "rm" => "remove_file",
+    "date" => "date_time",
+    "sed" | "awk" => "edit_file",
+    _ => return None,
+  };
+  return Some(format!(
+    "Denied: {name} duplicates the {tool} tool. Use {tool} instead."
+  ));
+}
+
 pub fn format_command(params: &ToolParams) -> String {
   let program = params
     .get("program")

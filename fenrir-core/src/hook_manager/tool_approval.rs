@@ -7,7 +7,7 @@ use crate::hook_manager::hook::{
   HookContext, HookDecision, PreToolHook, ToolCallContext,
 };
 use crate::session_manager::{ToolApprovalRequest, ToolApprovalStatus};
-use crate::tool_manager::{SHELL_TOOL_NAME, format_command};
+use crate::tool_manager::{SHELL_TOOL_NAME, denied_reason, format_command};
 use crate::utils::path::is_path_within;
 use crate::vlog;
 
@@ -36,6 +36,15 @@ impl PreToolHook for ToolApprovalHook {
           "Tool '{}' is not available for the current persona. Use only the tools available to this persona.",
           tool_call.name
         ),
+        error: true,
+      };
+    }
+
+    if tool_call.name == SHELL_TOOL_NAME
+      && let Some(reason) = denied_reason(tool_call.params)
+    {
+      return HookDecision::Deny {
+        reason,
         error: true,
       };
     }
