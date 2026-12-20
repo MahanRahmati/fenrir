@@ -70,11 +70,15 @@ const DENIED_WRAPPERS: &[&str] = &["env", "xargs", "nohup", "timeout", "nice"];
 
 pub fn denied_reason(params: &ToolParams) -> Option<String> {
   let program = params.get("program")?;
-  let name = program.rsplit('/').next().unwrap_or(program);
-  if DENIED_WRAPPERS.contains(&name) {
-    return Some(format!("Denied: {name} is not allowed."));
+  if program.contains('/') {
+    return Some(format!(
+      "Denied: program '{program}' must be a bare name without '/'."
+    ));
   }
-  let tool = match name {
+  if DENIED_WRAPPERS.contains(&program.as_str()) {
+    return Some(format!("Denied: {program} is not allowed."));
+  }
+  let tool = match program.as_str() {
     "cat" | "head" | "tail" | "less" | "more" => "read_file",
     "ls" | "tree" | "exa" => "list_directories",
     "find" | "fd" => "find_file",
@@ -85,7 +89,7 @@ pub fn denied_reason(params: &ToolParams) -> Option<String> {
     _ => return None,
   };
   return Some(format!(
-    "Denied: {name} duplicates the {tool} tool. Use {tool} instead."
+    "Denied: {program} duplicates the {tool} tool. Use {tool} instead."
   ));
 }
 
