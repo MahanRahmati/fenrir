@@ -107,6 +107,16 @@ pub fn denied_reason(params: &ToolParams, deny: &[String]) -> Option<String> {
   return None;
 }
 
+pub fn is_allowed(params: &ToolParams, allow: &[String]) -> bool {
+  let Some(program) = params.get("program") else {
+    return false;
+  };
+  if program.trim().is_empty() {
+    return false;
+  }
+  return allow.iter().any(|name| name == program);
+}
+
 pub fn format_command(params: &ToolParams) -> String {
   let program = params
     .get("program")

@@ -7,7 +7,9 @@ use crate::hook_manager::hook::{
   HookContext, HookDecision, PreToolHook, ToolCallContext,
 };
 use crate::session_manager::{ToolApprovalRequest, ToolApprovalStatus};
-use crate::tool_manager::{SHELL_TOOL_NAME, denied_reason, format_command};
+use crate::tool_manager::{
+  SHELL_TOOL_NAME, denied_reason, format_command, is_allowed,
+};
 use crate::utils::path::is_path_within;
 use crate::vlog;
 
@@ -40,14 +42,18 @@ impl PreToolHook for ToolApprovalHook {
       };
     }
 
-    if tool_call.name == SHELL_TOOL_NAME
-      && let Some(reason) =
+    if tool_call.name == SHELL_TOOL_NAME {
+      if let Some(reason) =
         denied_reason(tool_call.params, &context.config.shell.deny)
-    {
-      return HookDecision::Deny {
-        reason,
-        error: true,
-      };
+      {
+        return HookDecision::Deny {
+          reason,
+          error: true,
+        };
+      }
+      if is_allowed(tool_call.params, &context.config.shell.allow) {
+        return HookDecision::Allow;
+      }
     }
 
     let message = if tool_call.name == SHELL_TOOL_NAME {
