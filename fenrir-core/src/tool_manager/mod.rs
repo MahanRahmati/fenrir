@@ -215,16 +215,25 @@ impl ToolManager {
         return match name {
           SUBAGENT_TOOL_NAME => tool.execute(params, context).await,
           GOAL_CHECK_TOOL_NAME => tool.execute(params, context).await,
-          _ => {
-            match time::timeout(
-              self.tool_timeout,
-              tool.execute(params, context),
+          SHELL_TOOL_NAME => {
+            execute_with_timeout(
+              tool.as_ref(),
+              params,
+              context,
+              Duration::from_secs(context.config.shell.timeout_seconds),
+              name,
             )
             .await
-            {
-              Ok(result) => result,
-              Err(_) => bail!("Tool '{name}' timed out"),
-            }
+          }
+          _ => {
+            execute_with_timeout(
+              tool.as_ref(),
+              params,
+              context,
+              self.tool_timeout,
+              name,
+            )
+            .await
           }
         };
       }
@@ -249,6 +258,19 @@ impl ToolManager {
   pub fn is_read_only(&self, name: &str) -> Option<bool> {
     return self.find_tool(name).map(|t| t.is_read_only());
   }
+}
+
+async fn execute_with_timeout(
+  tool: &dyn Tool,
+  params: ToolParams,
+  context: &mut ToolContext<'_>,
+  timeout: Duration,
+  name: &str,
+) -> Result<String> {
+  return match time::timeout(timeout, tool.execute(params, context)).await {
+    Ok(result) => result,
+    Err(_) => bail!("Tool '{name}' timed out"),
+  };
 }
 
 pub fn runs_subagent(name: &str) -> bool {

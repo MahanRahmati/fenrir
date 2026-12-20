@@ -227,6 +227,7 @@ impl Default for ServerConfig {
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct ShellConfig {
+  pub timeout_seconds: u64,
   pub output_max_bytes: usize,
   pub allow: Vec<String>,
   pub deny: Vec<String>,
@@ -235,6 +236,7 @@ pub struct ShellConfig {
 impl Default for ShellConfig {
   fn default() -> Self {
     return Self {
+      timeout_seconds: 120,
       output_max_bytes: 32768,
       allow: Vec::new(),
       deny: Vec::new(),
@@ -300,6 +302,9 @@ impl Config {
     }
     if !(config.compaction.ratio > 0.0 && config.compaction.ratio <= 1.0) {
       bail!("compaction.ratio must be greater than 0 and at most 1");
+    }
+    if config.shell.timeout_seconds == 0 {
+      bail!("shell.timeout_seconds must be greater than 0");
     }
     if config.shell.output_max_bytes == 0 {
       bail!("shell.output_max_bytes must be greater than 0");
