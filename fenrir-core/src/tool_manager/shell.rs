@@ -76,7 +76,7 @@ impl Tool for ShellTool {
 
 const DENIED_WRAPPERS: &[&str] = &["env", "xargs", "nohup", "timeout", "nice"];
 
-pub fn denied_reason(params: &ToolParams) -> Option<String> {
+pub fn denied_reason(params: &ToolParams, deny: &[String]) -> Option<String> {
   let program = params.get("program")?;
   if program.contains('/') {
     return Some(format!(
@@ -87,18 +87,24 @@ pub fn denied_reason(params: &ToolParams) -> Option<String> {
     return Some(format!("Denied: {program} is not allowed."));
   }
   let tool = match program.as_str() {
-    "cat" | "head" | "tail" | "less" | "more" => "read_file",
-    "ls" | "tree" | "exa" => "list_directories",
-    "find" | "fd" => "find_file",
-    "grep" | "rg" | "ag" | "ack" => "find_text",
-    "rm" => "remove_file",
-    "date" => "date_time",
-    "sed" | "awk" => "edit_file",
-    _ => return None,
+    "cat" | "head" | "tail" | "less" | "more" => Some("read_file"),
+    "ls" | "tree" | "exa" => Some("list_directories"),
+    "find" | "fd" => Some("find_file"),
+    "grep" | "rg" | "ag" | "ack" => Some("find_text"),
+    "rm" => Some("remove_file"),
+    "date" => Some("date_time"),
+    "sed" | "awk" => Some("edit_file"),
+    _ => None,
   };
-  return Some(format!(
-    "Denied: {program} duplicates the {tool} tool. Use {tool} instead."
-  ));
+  if let Some(tool) = tool {
+    return Some(format!(
+      "Denied: {program} duplicates the {tool} tool. Use {tool} instead."
+    ));
+  }
+  if deny.iter().any(|name| name == program) {
+    return Some(format!("Denied: {program} is not allowed."));
+  }
+  return None;
 }
 
 pub fn format_command(params: &ToolParams) -> String {

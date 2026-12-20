@@ -41,7 +41,8 @@ impl PreToolHook for ToolApprovalHook {
     }
 
     if tool_call.name == SHELL_TOOL_NAME
-      && let Some(reason) = denied_reason(tool_call.params)
+      && let Some(reason) =
+        denied_reason(tool_call.params, &context.config.shell.deny)
     {
       return HookDecision::Deny {
         reason,

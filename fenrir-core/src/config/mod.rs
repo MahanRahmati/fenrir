@@ -228,12 +228,14 @@ impl Default for ServerConfig {
 #[serde(default)]
 pub struct ShellConfig {
   pub output_max_bytes: usize,
+  pub deny: Vec<String>,
 }
 
 impl Default for ShellConfig {
   fn default() -> Self {
     return Self {
       output_max_bytes: 32768,
+      deny: Vec::new(),
     };
   }
 }
