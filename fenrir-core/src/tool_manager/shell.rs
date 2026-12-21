@@ -40,6 +40,10 @@ impl Tool for ShellTool {
         "timeout_seconds": {
           "type": "integer",
           "description": "Optional timeout in seconds, clamped to the configured shell timeout"
+        },
+        "stdin": {
+          "type": "string",
+          "description": "Text written to the program's stdin, then stdin is closed"
         }
       },
       "required": ["program"],
@@ -62,6 +66,7 @@ impl Tool for ShellTool {
     let args = parse_args(&params)?;
     let timeout_seconds =
       parse_timeout(&params, context.config.shell.timeout_seconds)?;
+    let stdin = get_optional_param::<String>(&params, SHELL_TOOL_NAME, "stdin");
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let output = process::run_with_allowed_env(
       &program,
@@ -69,6 +74,7 @@ impl Tool for ShellTool {
       Some(Path::new(context.cwd)),
       SHELL_ENV_VARS,
       Some(Duration::from_secs(timeout_seconds)),
+      stdin.as_deref(),
     )
     .await?;
     if output.timed_out {
@@ -126,6 +132,16 @@ pub fn is_allowed(params: &ToolParams, allow: &[String]) -> bool {
     return false;
   }
   return allow.iter().any(|name| name == program);
+}
+
+pub fn approval_message(params: &ToolParams) -> String {
+  let command = format_command(params);
+  match get_optional_param::<String>(params, SHELL_TOOL_NAME, "stdin") {
+    Some(stdin) => {
+      format!("Run command: {command:?} with stdin: {stdin:?}")
+    }
+    None => format!("Run command: {command}"),
+  }
 }
 
 pub fn format_command(params: &ToolParams) -> String {

@@ -3,6 +3,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use tokio::io::AsyncWriteExt;
 use tokio::{process::Command, time};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +36,7 @@ pub async fn run(
   args: &[&str],
   cwd: Option<&Path>,
 ) -> Result<Output> {
-  return run_command(program, args, cwd, None, None).await;
+  return run_command(program, args, cwd, None, None, None).await;
 }
 
 pub async fn run_with_allowed_env(
@@ -44,8 +45,9 @@ pub async fn run_with_allowed_env(
   cwd: Option<&Path>,
   env_vars: &[&str],
   timeout: Option<Duration>,
+  stdin: Option<&str>,
 ) -> Result<Output> {
-  return run_command(program, args, cwd, Some(env_vars), timeout).await;
+  return run_command(program, args, cwd, Some(env_vars), timeout, stdin).await;
 }
 
 async fn run_command(
@@ -54,6 +56,7 @@ async fn run_command(
   cwd: Option<&Path>,
   env_vars: Option<&[&str]>,
   timeout: Option<Duration>,
+  stdin: Option<&str>,
 ) -> Result<Output> {
   let mut command = Command::new(program);
   command.args(args);
@@ -68,29 +71,38 @@ async fn run_command(
       }
     }
   }
-  command
+  let mut child = command
+    .stdin(if stdin.is_some() {
+      Stdio::piped()
+    } else {
+      Stdio::null()
+    })
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
-    .kill_on_drop(true);
+    .kill_on_drop(true)
+    .spawn()
+    .context(format!("Failed to execute '{program}'"))?;
 
-  let output = if let Some(limit) = timeout {
-    match time::timeout(limit, command.output()).await {
-      Ok(result) => result.context(format!("Failed to execute '{program}'"))?,
-      Err(_) => {
-        return Ok(Output {
-          stdout: String::new(),
-          stderr: String::new(),
-          exit_code: ExitCode::Error(-1),
-          timed_out: true,
-        });
-      }
-    }
-  } else {
-    command
-      .output()
-      .await
-      .context(format!("Failed to execute '{program}'"))?
+  if let (Some(input), Some(mut pipe)) = (stdin, child.stdin.take()) {
+    let input = input.to_string();
+    tokio::spawn(async move {
+      let _ = pipe.write_all(input.as_bytes()).await;
+    });
+  }
+
+  let wait = child.wait_with_output();
+  let Some(output) = (match timeout {
+    Some(limit) => time::timeout(limit, wait).await.ok(),
+    None => Some(wait.await),
+  }) else {
+    return Ok(Output {
+      stdout: String::new(),
+      stderr: String::new(),
+      exit_code: ExitCode::Error(-1),
+      timed_out: true,
+    });
   };
+  let output = output.context(format!("Failed to execute '{program}'"))?;
 
   let stdout = String::from_utf8_lossy(&output.stdout).to_string();
   let stderr = String::from_utf8_lossy(&output.stderr).to_string();
