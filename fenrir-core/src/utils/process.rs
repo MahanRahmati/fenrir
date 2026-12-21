@@ -21,6 +21,14 @@ impl ExitCode {
   pub fn is_no_match(self) -> bool {
     return matches!(self, ExitCode::NoMatch);
   }
+
+  pub fn code(self) -> i32 {
+    return match self {
+      ExitCode::Success => 0,
+      ExitCode::NoMatch => 1,
+      ExitCode::Error(code) => code,
+    };
+  }
 }
 
 #[derive(Debug)]

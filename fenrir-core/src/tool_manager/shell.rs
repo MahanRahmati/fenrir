@@ -82,10 +82,11 @@ impl Tool for ShellTool {
     }
     let text = format_output(&output, context.config.shell.output_max_bytes);
     if !output.exit_code.is_success() {
+      let code = output.exit_code.code();
       if text.is_empty() {
-        bail!("Command failed");
+        bail!("Command failed with exit code {code}.");
       }
-      bail!("{text}");
+      bail!("{text}\nExit code: {code}");
     }
     return Ok(text);
   }
