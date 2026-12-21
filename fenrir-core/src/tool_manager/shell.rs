@@ -1,8 +1,9 @@
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 
-use crate::tool_manager::helpers::get_param;
+use crate::tool_manager::helpers::{get_optional_param, get_param};
 use crate::tool_manager::tool::{Tool, ToolContext, ToolParams};
 use crate::utils::process;
 
@@ -35,6 +36,10 @@ impl Tool for ShellTool {
           "type": "array",
           "items": {"type": "string"},
           "description": "Arguments passed to the program"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "description": "Optional timeout in seconds, clamped to the configured shell timeout"
         }
       },
       "required": ["program"],
@@ -55,14 +60,20 @@ impl Tool for ShellTool {
       bail!("Parameter 'program' for shell must not be empty");
     }
     let args = parse_args(&params)?;
+    let timeout_seconds =
+      parse_timeout(&params, context.config.shell.timeout_seconds)?;
     let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let output = process::run_with_allowed_env(
       &program,
       &arg_refs,
       Some(Path::new(context.cwd)),
       SHELL_ENV_VARS,
+      Some(Duration::from_secs(timeout_seconds)),
     )
     .await?;
+    if output.timed_out {
+      bail!("Command killed after {timeout_seconds} seconds.");
+    }
     let text = format_output(&output, context.config.shell.output_max_bytes);
     if !output.exit_code.is_success() {
       if text.is_empty() {
@@ -140,6 +151,18 @@ fn quote_arg(arg: &str) -> String {
     return format!("\"{}\"", arg.replace('\\', "\\\\").replace('"', "\\\""));
   }
   return arg.to_string();
+}
+
+fn parse_timeout(params: &ToolParams, max_seconds: u64) -> Result<u64> {
+  let Some(value) =
+    get_optional_param::<i64>(params, SHELL_TOOL_NAME, "timeout_seconds")
+  else {
+    return Ok(max_seconds);
+  };
+  if value <= 0 {
+    bail!("Parameter 'timeout_seconds' for shell must be greater than 0");
+  }
+  return Ok((value as u64).min(max_seconds));
 }
 
 fn parse_args(params: &ToolParams) -> Result<Vec<String>> {

@@ -1,8 +1,9 @@
 use std::path::Path;
 use std::process::Stdio;
+use std::time::Duration;
 
 use anyhow::{Context, Result};
-use tokio::process::Command;
+use tokio::{process::Command, time};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExitCode {
@@ -26,6 +27,7 @@ pub struct Output {
   pub stdout: String,
   pub stderr: String,
   pub exit_code: ExitCode,
+  pub timed_out: bool,
 }
 
 pub async fn run(
@@ -33,7 +35,7 @@ pub async fn run(
   args: &[&str],
   cwd: Option<&Path>,
 ) -> Result<Output> {
-  return run_command(program, args, cwd, None).await;
+  return run_command(program, args, cwd, None, None).await;
 }
 
 pub async fn run_with_allowed_env(
@@ -41,8 +43,9 @@ pub async fn run_with_allowed_env(
   args: &[&str],
   cwd: Option<&Path>,
   env_vars: &[&str],
+  timeout: Option<Duration>,
 ) -> Result<Output> {
-  return run_command(program, args, cwd, Some(env_vars)).await;
+  return run_command(program, args, cwd, Some(env_vars), timeout).await;
 }
 
 async fn run_command(
@@ -50,6 +53,7 @@ async fn run_command(
   args: &[&str],
   cwd: Option<&Path>,
   env_vars: Option<&[&str]>,
+  timeout: Option<Duration>,
 ) -> Result<Output> {
   let mut command = Command::new(program);
   command.args(args);
@@ -64,13 +68,29 @@ async fn run_command(
       }
     }
   }
-  let output = command
+  command
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
-    .kill_on_drop(true)
-    .output()
-    .await
-    .context(format!("Failed to execute '{program}'"))?;
+    .kill_on_drop(true);
+
+  let output = if let Some(limit) = timeout {
+    match time::timeout(limit, command.output()).await {
+      Ok(result) => result.context(format!("Failed to execute '{program}'"))?,
+      Err(_) => {
+        return Ok(Output {
+          stdout: String::new(),
+          stderr: String::new(),
+          exit_code: ExitCode::Error(-1),
+          timed_out: true,
+        });
+      }
+    }
+  } else {
+    command
+      .output()
+      .await
+      .context(format!("Failed to execute '{program}'"))?
+  };
 
   let stdout = String::from_utf8_lossy(&output.stdout).to_string();
   let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -85,6 +105,7 @@ async fn run_command(
     stdout,
     stderr,
     exit_code,
+    timed_out: false,
   });
 }
 
