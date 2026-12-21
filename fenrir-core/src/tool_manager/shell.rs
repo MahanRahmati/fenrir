@@ -141,7 +141,7 @@ pub fn approval_message(params: &ToolParams) -> String {
     Some(stdin) => {
       format!("Run command: {command:?} with stdin: {stdin:?}")
     }
-    None => format!("Run command: {command}"),
+    None => format!("Run command: {command:?}"),
   }
 }
 
