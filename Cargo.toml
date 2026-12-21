@@ -21,9 +21,9 @@ fenrir-cli = { path = "fenrir-cli" }
 fenrir-tui = { path = "fenrir-tui" }
 fenrir-server = { path = "fenrir-server" }
 fenrir-gui = { path = "fenrir-gui" }
-anyhow = "1.0.104"
-clap = { version = "4.6.9", features = ["derive"] }
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread"] }
 
 [workspace.lints.clippy]
 needless_return = "allow"

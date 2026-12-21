@@ -6,8 +6,8 @@ license = "MIT"
 
 [dependencies]
 fenrir-core = { path = "../fenrir-core" }
-anyhow = "1.0.104"
-tokio = { version = "1.54.1", features = ["macros", "signal", "sync"] }
+anyhow = "1.0.105"
+tokio = { version = "1.55.0", features = ["macros", "signal", "sync"] }
 uuid = { version = "1.29.3", features = ["v7"] }
 
 [lints]

@@ -6,7 +6,7 @@ license = "MIT"
 
 [dependencies]
 fenrir-core = { path = "../fenrir-core" }
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["wayland", "font-kit"] }
 
