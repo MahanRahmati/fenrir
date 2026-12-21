@@ -25,6 +25,15 @@ clippy:
 # Run the same checks as CI
 ci: fmt-check clippy test
 
+# Show outdated direct dependencies
+outdated:
+	cargo outdated --workspace --root-deps-only
+
+# Update manifest requirements and lockfile
+update *args:
+	cargo upgrade {{args}}
+	cargo update
+
 # Run fenrir, forwarding extra arguments
 run *args:
 	cargo run -- {{args}}
