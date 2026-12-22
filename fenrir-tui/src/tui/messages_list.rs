@@ -78,30 +78,42 @@ impl MessagesList {
   pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
     self.viewport_height = area.height;
     self.line_ranges.clear();
-    let mut line_starts = Vec::with_capacity(self.messages.len());
+    let gaps: Vec<usize> = self
+      .messages
+      .iter()
+      .enumerate()
+      .map(|(index, message)| {
+        let previous = index.checked_sub(1).map(|i| &self.messages[i]);
+        return message.spacing_before(previous);
+      })
+      .collect();
     let mut line_count = 0;
     let last_index = self.messages.len().saturating_sub(1);
     for (index, message) in self.messages.iter_mut().enumerate() {
-      line_starts.push(line_count);
+      line_count += gaps[index];
+      let start = line_count;
       let height = message.lines(area.width).len();
-      self
-        .line_ranges
-        .push((index, line_count, line_count + height));
+      self.line_ranges.push((index, start, start + height));
       line_count += height;
       if index != last_index {
         message.clear_markdown_cache();
       }
     }
 
-    let working_lines = self.working.as_ref().map(|working| {
+    let working = self.working.as_ref().map(|working| {
       let text = working_for(elapsed_seconds(working.started_at));
       let mut message = MessageItem::new(text, Role::Duration);
-      return message.lines(area.width).to_vec();
+      let gap = message.spacing_before(self.messages.last());
+      let lines = message.lines(area.width).to_vec();
+      return (gap, lines);
     });
-    let working_start = line_count;
-    if let Some(lines) = &working_lines {
-      line_count += lines.len();
-    }
+    let working_gap = working.as_ref().map_or(0, |(gap, _)| *gap);
+    let working_lines = working.as_ref().map(|(_, lines)| lines);
+    let working_gap_start = line_count;
+    let working_start = line_count + working_gap;
+    let working_end =
+      working_start + working_lines.as_ref().map_or(0, |lines| lines.len());
+    line_count = working_end;
 
     self.line_count = line_count;
     let max_offset = self.max_offset();
@@ -129,9 +141,15 @@ impl MessagesList {
       let end = start + visible_height;
       let mut lines: Vec<Line<'static>> = Vec::with_capacity(visible_height);
       for (index, message) in self.messages.iter_mut().enumerate() {
-        let message_start = line_starts[index];
-        let message_end =
-          line_starts.get(index + 1).copied().unwrap_or(working_start);
+        let (_, message_start, message_end) = self.line_ranges[index];
+        let gap_start = message_start - gaps[index];
+        if gap_start < end && message_start > start {
+          let from = start.max(gap_start);
+          let to = end.min(message_start);
+          for _ in from..to {
+            lines.push(Line::default());
+          }
+        }
         if message_end <= start || message_start >= end {
           continue;
         }
@@ -140,10 +158,19 @@ impl MessagesList {
         lines.extend_from_slice(&message.lines(area.width)[from..to]);
       }
       if let Some(working_lines) = &working_lines {
-        let from = start.saturating_sub(working_start);
-        let to = end.saturating_sub(working_start).min(working_lines.len());
-        if from < to {
-          lines.extend_from_slice(&working_lines[from..to]);
+        if working_gap > 0 && working_gap_start < end && working_start > start {
+          let from = start.max(working_gap_start);
+          let to = end.min(working_start);
+          for _ in from..to {
+            lines.push(Line::default());
+          }
+        }
+        if working_end > start && working_start < end {
+          let from = start.saturating_sub(working_start);
+          let to = (end - working_start).min(working_lines.len());
+          if from < to {
+            lines.extend_from_slice(&working_lines[from..to]);
+          }
         }
       }
       frame.render_widget(Paragraph::new(lines), list_area);

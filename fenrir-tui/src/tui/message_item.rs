@@ -4,9 +4,9 @@ use fenrir_core::tool_view::{
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
+use crate::tui::HORIZONTAL_PADDING;
 use crate::tui::container::Container;
 use crate::tui::markdown;
-use crate::tui::{HORIZONTAL_PADDING, TOP_PADDING};
 use fenrir_core::tool_manager::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,
 };
@@ -14,6 +14,8 @@ use fenrir_core::tool_manager::{
 const TEXT_EXTRA_PADDING: u16 = 1;
 const GUIDE: &str = "   │ ";
 const GUIDE_WIDTH: u16 = 4;
+const MESSAGE_GAP: usize = 1;
+const TURN_GAP: usize = 2;
 
 #[derive(PartialEq)]
 pub enum Role {
@@ -110,6 +112,19 @@ impl MessageItem {
     return &self.text;
   }
 
+  pub fn spacing_before(&self, previous: Option<&Self>) -> usize {
+    let Some(previous) = previous else {
+      return 0;
+    };
+    if self.depth > 0 && previous.depth > 0 {
+      return 0;
+    }
+    if self.role == Role::User {
+      return TURN_GAP;
+    }
+    return MESSAGE_GAP;
+  }
+
   pub fn new_tool_call(
     id: String,
     name: String,
@@ -192,9 +207,6 @@ impl MessageItem {
         for line in &mut lines {
           line.spans.insert(0, Span::raw(padding.clone()));
         }
-      }
-      for _ in 0..TOP_PADDING {
-        lines.insert(0, Line::default());
       }
       if self.depth > 0 {
         let guide = Span::styled(
