@@ -4,6 +4,10 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, BorderType, Paragraph, Widget, Wrap};
 
+use crate::tui::icon::{
+  BORDER_HORIZONTAL, BORDER_LEFT_JUNCTION, BORDER_RIGHT_JUNCTION,
+};
+
 pub struct Container<'a> {
   title: Option<String>,
   text: Text<'a>,
@@ -138,20 +142,58 @@ impl<'a> Container<'a> {
     return width;
   }
 
+  fn border_style(&self) -> Style {
+    return match self.color {
+      Some(color) => Style::new().fg(color),
+      None => Style::default(),
+    };
+  }
+
+  fn lines(&self, width: u16) -> Vec<Line<'_>> {
+    let mut lines = self.title_lines(width);
+    lines.extend(self.body_lines());
+    lines.extend(self.footer_lines(width));
+    return lines;
+  }
+
   fn paragraph(&self, width: u16) -> Paragraph<'_> {
     let inner_width = self.content_width(width).max(1);
-    let mut lines = self.title_lines(inner_width);
-    lines.extend(self.body_lines());
-    lines.extend(self.footer_lines(inner_width));
-    let mut item = Paragraph::new(lines).wrap(Wrap { trim: self.trim });
-    if self.bordered {
-      let mut block = Block::bordered().border_type(BorderType::Rounded);
-      if let Some(color) = self.color {
-        block = block.border_style(Style::default().fg(color));
-      }
-      item = item.block(block);
+    let paragraphs =
+      Paragraph::new(self.lines(inner_width)).wrap(Wrap { trim: self.trim });
+    if !self.bordered {
+      return paragraphs;
     }
-    return item;
+    let block = Block::bordered()
+      .border_type(BorderType::Rounded)
+      .border_style(self.border_style());
+    return paragraphs.block(block);
+  }
+
+  fn render_into(&self, area: Rect, buf: &mut Buffer) {
+    self.paragraph(area.width).render(area, buf);
+    if !self.bordered || area.width < 2 || area.height < 4 {
+      return;
+    }
+    let style = self.border_style();
+    let inner_width = self.content_width(area.width).max(1);
+    let inner_bottom = area.bottom().saturating_sub(1);
+    let mut y = area.y + 1;
+    for line in self.lines(inner_width) {
+      let rows = Paragraph::new(line.clone())
+        .wrap(Wrap { trim: self.trim })
+        .line_count(inner_width) as u16;
+      if y < inner_bottom && is_separator_line(&line, inner_width) {
+        set_junction(buf, area.x, y, BORDER_LEFT_JUNCTION, style);
+        set_junction(
+          buf,
+          area.right().saturating_sub(1),
+          y,
+          BORDER_RIGHT_JUNCTION,
+          style,
+        );
+      }
+      y = y.saturating_add(rows);
+    }
   }
 
   pub fn line_count(&self, width: u16) -> usize {
@@ -165,12 +207,12 @@ impl<'a> Container<'a> {
     }
     let area = Rect::new(0, 0, width, height as u16);
     let mut buffer = Buffer::empty(area);
-    self.paragraph(width).render(area, &mut buffer);
+    self.render_into(area, &mut buffer);
     return buffer_lines(&buffer);
   }
 
   fn separator(&self, width: u16) -> Line<'static> {
-    let separator = "─".repeat(width as usize);
+    let separator = BORDER_HORIZONTAL.repeat(width as usize);
     let mut style = Style::default();
     if let Some(color) = self.color {
       style = style.fg(color);
@@ -207,9 +249,25 @@ fn buffer_lines(buffer: &Buffer) -> Vec<Line<'static>> {
   return lines;
 }
 
+fn is_separator_line(line: &Line<'_>, width: u16) -> bool {
+  if line.spans.len() != 1 {
+    return false;
+  }
+  let content = &line.spans[0].content;
+  return content.chars().count() == width as usize
+    && content
+      .chars()
+      .all(|character| BORDER_HORIZONTAL.contains(character));
+}
+
+fn set_junction(buf: &mut Buffer, x: u16, y: u16, symbol: &str, style: Style) {
+  let cell = &mut buf[(x, y)];
+  cell.set_symbol(symbol);
+  cell.set_style(style);
+}
+
 impl Widget for Container<'_> {
   fn render(self, area: Rect, buf: &mut Buffer) {
-    let item = self.paragraph(area.width);
-    item.render(area, buf);
+    self.render_into(area, buf);
   }
 }

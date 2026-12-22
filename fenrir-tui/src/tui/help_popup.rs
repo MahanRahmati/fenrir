@@ -1,11 +1,13 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Constraint;
+use ratatui::style::{Color, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{
   Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState,
 };
 
+use crate::tui::icon::BORDER_VERTICAL;
 use crate::tui::popup::{Popup, constrained_height, constrained_width};
 use fenrir_core::engine::protocol::CommandInfo;
 
@@ -60,7 +62,10 @@ impl HelpPopup {
         frame.render_stateful_widget(
           Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(None)
-            .end_symbol(None),
+            .end_symbol(None)
+            .track_symbol(Some(BORDER_VERTICAL))
+            .track_style(Style::new().fg(Color::DarkGray))
+            .thumb_style(Style::new().fg(Color::Gray)),
           content_area,
           &mut scrollbar_state,
         );

@@ -14,7 +14,7 @@ use ratatui::widgets::{
 };
 use uuid::Uuid;
 
-use crate::tui::icon::STATUS_ICON;
+use crate::tui::icon::{BORDER_VERTICAL, STATUS_ICON};
 use crate::tui::sidebar::Sidebar;
 use crate::tui::spinner::Spinner;
 use fenrir_core::engine::protocol::{SessionStatus, SessionSummary};
@@ -189,7 +189,7 @@ impl SessionsSidebar {
   }
 
   pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
-    let Some(inner) = self.sidebar.draw(frame, area) else {
+    let Some(inner) = self.sidebar.draw(frame, area, self.focused) else {
       self.clear_area();
       return;
     };
@@ -273,7 +273,10 @@ impl SessionsSidebar {
       frame.render_stateful_widget(
         Scrollbar::new(ScrollbarOrientation::VerticalRight)
           .begin_symbol(None)
-          .end_symbol(None),
+          .end_symbol(None)
+          .track_symbol(Some(BORDER_VERTICAL))
+          .track_style(Style::new().fg(Color::DarkGray))
+          .thumb_style(Style::new().fg(Color::Gray)),
         inner,
         &mut scrollbar_state,
       );

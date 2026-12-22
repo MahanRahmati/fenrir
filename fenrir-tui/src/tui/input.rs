@@ -325,7 +325,11 @@ impl Input {
     };
     let style = Style::default().fg(Color::Yellow).bold();
     let footer = Footer::new(text, Some(style));
-    return Container::builder(lines).footer(footer).trim(false).build();
+    return Container::builder(lines)
+      .color(Color::Gray)
+      .footer(footer)
+      .trim(false)
+      .build();
   }
 
   const fn reset_cursor(&mut self) {

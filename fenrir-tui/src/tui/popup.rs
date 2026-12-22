@@ -1,8 +1,14 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
-use ratatui::text::Line;
+use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
+
+use crate::tui::icon::{
+  BORDER_HORIZONTAL, BORDER_LEFT_JUNCTION, BORDER_RIGHT_JUNCTION,
+};
+
+const BORDER_STYLE: Style = Style::new().fg(Color::Yellow);
 
 pub fn constrained_width(screen_width: u16) -> u16 {
   return screen_width.saturating_mul(50).saturating_div(100).min(80);
@@ -35,14 +41,20 @@ impl Popup {
     frame.render_widget(
       Block::default()
         .borders(Borders::ALL)
-        .border_type(BorderType::Rounded),
+        .border_type(BorderType::Rounded)
+        .border_style(BORDER_STYLE),
       popup_area,
     );
-    let separator = "─".repeat(popup_area.width.saturating_sub(2) as usize);
-    let mut lines = vec![
-      Line::from(format!(" {title}")),
-      Line::from(separator.clone()),
-    ];
+    let inner_x = popup_area.x + 1;
+    let inner_width = popup_area.width.saturating_sub(2);
+    let mut y = popup_area.y + 1;
+    frame.render_widget(
+      Paragraph::new(format!(" {title}")),
+      Rect::new(inner_x, y, inner_width, 1),
+    );
+    y += 1;
+    render_separator(frame, popup_area.x, y, popup_area.width);
+    y += 1;
     if let Some(query) = search {
       let (text, style) = if query.is_empty() {
         (
@@ -52,24 +64,17 @@ impl Popup {
       } else {
         (format!(" {query}"), Style::default())
       };
-      lines.push(Line::styled(text, style));
-      lines.push(Line::from(separator));
+      frame.render_widget(
+        Paragraph::new(Line::styled(text, style)),
+        Rect::new(inner_x, y, inner_width, 1),
+      );
+      y += 1;
+      render_separator(frame, popup_area.x, y, popup_area.width);
+      y += 1;
     }
-    let header_rows = lines.len() as u16;
-    let header = Paragraph::new(lines);
-    let header_area = Rect::new(
-      popup_area.x + 1,
-      popup_area.y + 1,
-      popup_area.width.saturating_sub(2),
-      header_rows,
-    );
-    frame.render_widget(header, header_area);
-    return Some(Rect::new(
-      popup_area.x + 1,
-      popup_area.y + 1 + header_rows,
-      popup_area.width.saturating_sub(2),
-      popup_area.height.saturating_sub(2 + header_rows),
-    ));
+    let content_height =
+      popup_area.bottom().saturating_sub(1).saturating_sub(y);
+    return Some(Rect::new(inner_x, y, inner_width, content_height));
   }
 
   pub fn open_popup(&mut self) {
@@ -83,4 +88,15 @@ impl Popup {
   pub fn is_open(&self) -> bool {
     return self.show_popup;
   }
+}
+
+fn render_separator(frame: &mut Frame, x: u16, y: u16, width: u16) {
+  let separator = format!(
+    "{BORDER_LEFT_JUNCTION}{}{BORDER_RIGHT_JUNCTION}",
+    BORDER_HORIZONTAL.repeat(width.saturating_sub(2) as usize)
+  );
+  frame.render_widget(
+    Paragraph::new(Line::from(Span::styled(separator, BORDER_STYLE))),
+    Rect::new(x, y, width, 1),
+  );
 }

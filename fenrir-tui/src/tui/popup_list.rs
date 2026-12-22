@@ -7,6 +7,7 @@ use ratatui::widgets::{
   ScrollbarState,
 };
 
+use crate::tui::icon::BORDER_VERTICAL;
 use crate::tui::popup::{Popup, constrained_height, constrained_width};
 use crate::tui::popup_search::PopupSearch;
 
@@ -70,7 +71,10 @@ impl PopupList {
         frame.render_stateful_widget(
           Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(None)
-            .end_symbol(None),
+            .end_symbol(None)
+            .track_symbol(Some(BORDER_VERTICAL))
+            .track_style(Style::new().fg(Color::DarkGray))
+            .thumb_style(Style::new().fg(Color::Gray)),
           list_area,
           &mut scrollbar_state,
         );
