@@ -229,9 +229,7 @@ impl Tui {
     frame.render_widget(self.input.widget(areas.input.height), areas.input);
 
     frame.render_widget(
-      self
-        .statusline
-        .draw(areas.status_bar.width, areas.sidebar.is_some()),
+      self.statusline.draw(areas.status_bar.width),
       areas.status_bar,
     );
 
