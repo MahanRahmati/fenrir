@@ -295,12 +295,13 @@ impl MessageItem {
 
   fn tool_call_lines(&self, width: u16) -> Vec<Line<'static>> {
     let view = &self.tool_view;
-    let is_success =
-      self.tool_result.as_ref().is_some_and(|(_, error)| !*error);
-    let icon_style = if is_success {
-      Style::default().fg(Color::Green)
-    } else {
-      Style::default()
+    let (icon_style, label_style) = match &self.tool_result {
+      None => (Style::default(), Style::default()),
+      Some((_, false)) => (Style::default().fg(Color::Green), Style::default()),
+      Some((_, true)) => (
+        Style::default().fg(Color::Red),
+        Style::default().fg(Color::Red),
+      ),
     };
     let label = match (&self.tool_name, &self.tool_result) {
       (Some(name), Some((result, false))) => {
@@ -311,7 +312,10 @@ impl MessageItem {
     };
     let icon = format!("{} ", view.icon);
     let mut spans = vec![Span::styled(icon, icon_style)];
-    spans.push(Span::raw(truncate_line(&label, width.saturating_sub(2))));
+    spans.push(Span::styled(
+      truncate_line(&label, width.saturating_sub(2)),
+      label_style,
+    ));
     let mut lines: Vec<Line<'static>> = vec![Line::from(spans)];
     for (index, group) in hunk_groups(&view.body).iter().enumerate() {
       if index > 0 {
