@@ -1,9 +1,105 @@
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
+use unicode_width::UnicodeWidthChar;
 
 use crate::tui::container::{Container, Footer};
 
 pub const MAX_INPUT_HEIGHT: u16 = 8;
+
+struct Row {
+  start: usize,
+  text: String,
+  width: usize,
+}
+
+impl Row {
+  fn new(start: usize) -> Self {
+    return Self {
+      start,
+      text: String::new(),
+      width: 0,
+    };
+  }
+}
+
+fn display_width(character: char) -> usize {
+  return UnicodeWidthChar::width(character).unwrap_or(0);
+}
+
+fn text_width(text: &str) -> usize {
+  return text.chars().map(display_width).sum();
+}
+
+fn split_tail(row: &mut Row, break_at: usize) -> Row {
+  let byte_index = row
+    .text
+    .char_indices()
+    .nth(break_at)
+    .map(|(index, _)| index)
+    .unwrap_or(row.text.len());
+  let tail_text = row.text.split_off(byte_index);
+  let head_width = text_width(&row.text);
+  let tail_width = row.width.saturating_sub(head_width);
+  row.width = head_width;
+  return Row {
+    start: row.start + break_at,
+    text: tail_text,
+    width: tail_width,
+  };
+}
+
+fn layout_rows(text: &str, width: usize) -> Vec<Row> {
+  let max_width = width.max(1);
+  let mut rows = Vec::new();
+  let mut row = Row::new(0);
+  let mut last_break: Option<usize> = None;
+  let mut index = 0;
+  for character in text.chars() {
+    if character == '\n' {
+      rows.push(row);
+      index += 1;
+      row = Row::new(index);
+      last_break = None;
+      continue;
+    }
+    let character_width = display_width(character);
+    loop {
+      if row.width + character_width <= max_width || row.text.is_empty() {
+        row.text.push(character);
+        row.width += character_width;
+        if character.is_whitespace() {
+          last_break = Some(row.text.chars().count());
+        }
+        break;
+      }
+      if let Some(break_at) = last_break.take() {
+        let tail = split_tail(&mut row, break_at);
+        rows.push(row);
+        row = tail;
+        continue;
+      }
+      rows.push(row);
+      row = Row::new(index);
+    }
+    index += 1;
+  }
+  rows.push(row);
+  return rows;
+}
+
+fn cursor_offset(row: &Row, column: usize) -> usize {
+  let mut width = 0;
+  let mut offset = 0;
+  for character in row.text.chars() {
+    let next = width + display_width(character);
+    if next > column {
+      break;
+    }
+    width = next;
+    offset += 1;
+  }
+  return offset;
+}
 
 pub struct Input {
   pub content: String,
@@ -86,32 +182,27 @@ impl Input {
   }
 
   pub fn move_cursor_up(&mut self) {
-    let (row, col) = self.cursor_position();
-    if row == 0 {
+    let (row_index, column) = self.cursor_position();
+    if row_index == 0 {
       self.character_index = 0;
       return;
     }
-    let starts = self.row_starts();
-    let target = row - 1;
-    let end = starts[target + 1];
-    self.character_index =
-      self.clamp_cursor(starts[target] + col.min(end - starts[target]));
+    let rows = layout_rows(&self.content, self.width);
+    let target = &rows[row_index - 1];
+    let offset = cursor_offset(target, column);
+    self.character_index = self.clamp_cursor(target.start + offset);
   }
 
   pub fn move_cursor_down(&mut self) {
-    let (row, col) = self.cursor_position();
-    let starts = self.row_starts();
-    if row + 1 >= starts.len() {
+    let (row_index, column) = self.cursor_position();
+    let rows = layout_rows(&self.content, self.width);
+    if row_index + 1 >= rows.len() {
       self.character_index = self.content.chars().count();
       return;
     }
-    let target = row + 1;
-    let end = starts
-      .get(target + 1)
-      .copied()
-      .unwrap_or(self.content.chars().count());
-    self.character_index =
-      self.clamp_cursor(starts[target] + col.min(end - starts[target]));
+    let target = &rows[row_index + 1];
+    let offset = cursor_offset(target, column);
+    self.character_index = self.clamp_cursor(target.start + offset);
   }
 
   pub fn enter_char(&mut self, new_char: char) {
@@ -157,71 +248,30 @@ impl Input {
   }
 
   pub fn wrapped_line_count(&self) -> usize {
-    let width = self.width.max(1);
-    return self
-      .display_content()
-      .split('\n')
-      .map(|line| line.chars().count().div_ceil(width).max(1))
-      .sum();
+    return layout_rows(self.display_content(), self.width).len();
   }
 
   pub fn wrapped_lines(&self) -> Vec<String> {
-    let width = self.width.max(1);
-    let mut lines = Vec::new();
-    for logical in self.display_content().split('\n') {
-      let mut line = String::new();
-      let mut count = 0;
-      let mut any = false;
-      for c in logical.chars() {
-        any = true;
-        line.push(c);
-        count += 1;
-        if count >= width {
-          lines.push(line);
-          line = String::new();
-          count = 0;
-        }
-      }
-      if !any {
-        lines.push(String::new());
-      } else if !line.is_empty() {
-        lines.push(line);
-      }
-    }
-    return lines;
-  }
-
-  fn row_starts(&self) -> Vec<usize> {
-    let width = self.width.max(1);
-    let segments: Vec<&str> = self.content.split('\n').collect();
-    let mut starts = vec![0];
-    let mut pos = 0;
-    for (i, logical) in segments.iter().enumerate() {
-      let chars = logical.chars().count();
-      let rows = chars.div_ceil(width).max(1);
-      for k in 1..rows {
-        starts.push(pos + k * width);
-      }
-      if i + 1 < segments.len() {
-        starts.push(pos + chars + 1);
-      }
-      pos += chars + 1;
-    }
-    return starts;
+    return layout_rows(self.display_content(), self.width)
+      .into_iter()
+      .map(|row| row.text)
+      .collect();
   }
 
   pub fn cursor_position(&self) -> (usize, usize) {
-    let starts = self.row_starts();
-    let mut row = 0;
-    for (i, start) in starts.iter().enumerate() {
-      if *start <= self.character_index {
-        row = i;
+    let rows = layout_rows(&self.content, self.width);
+    let mut row_index = 0;
+    for (index, row) in rows.iter().enumerate() {
+      if row.start <= self.character_index {
+        row_index = index;
       } else {
         break;
       }
     }
-    let col = self.character_index - starts[row];
-    return (row, col);
+    let row = &rows[row_index];
+    let offset = self.character_index.saturating_sub(row.start);
+    let col: usize = row.text.chars().take(offset).map(display_width).sum();
+    return (row_index, col);
   }
 
   pub fn update_scroll(&mut self, visible_lines: usize) {
@@ -255,8 +305,8 @@ impl Input {
     let wrapped = self.wrapped_lines();
     let start = self.scroll_offset;
     let end = (start + visible).min(wrapped.len());
-    let is_suggestion = self.content.is_empty() && self.suggestion.is_some();
     let suggestion_style = Style::default().fg(Color::DarkGray);
+    let is_suggestion = self.content.is_empty() && self.suggestion.is_some();
     let lines: Vec<Line> = wrapped[start..end]
       .iter()
       .map(|line| {
