@@ -217,6 +217,8 @@ impl Tui {
 
     if has_messages {
       self.messages_list.draw(frame, areas.messages);
+    } else {
+      view::draw_empty(frame, areas.messages);
     }
 
     if has_queued_messages {

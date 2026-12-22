@@ -1,6 +1,7 @@
 mod empty;
 mod session;
 
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 
 use crate::tui::input::Input;
@@ -21,6 +22,10 @@ pub struct ContentAreas {
   pub messages: Rect,
   pub queued_messages: Rect,
   pub input: Rect,
+}
+
+pub fn draw_empty(frame: &mut Frame, area: Rect) {
+  empty::draw(frame, area);
 }
 
 pub fn layout(
