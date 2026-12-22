@@ -104,7 +104,7 @@ impl<T: PopupItem> ListPopup<T> {
     let searchable = items.iter().map(PopupItem::popup_search).collect();
     self.items = items;
     self.current = current;
-    self.list.open(searchable);
+    self.list.open(searchable, current);
   }
 
   pub fn take_selected_index(&mut self) -> Option<usize> {

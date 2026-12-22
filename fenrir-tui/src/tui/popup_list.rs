@@ -134,10 +134,20 @@ impl PopupList {
     *self.list_state.offset_mut() = 0;
   }
 
-  pub fn open(&mut self, searchable: Vec<String>) {
+  pub fn open(&mut self, searchable: Vec<String>, selected: Option<usize>) {
     self.search.reset(searchable);
     self.selected_index = None;
     self.reset_selection();
+    if let Some(selected) = selected
+      && let Some(position) = self
+        .search
+        .matches()
+        .iter()
+        .position(|index| *index == selected)
+    {
+      self.selected = position;
+      self.list_state.select(Some(position));
+    }
     self.popup.open_popup();
   }
 

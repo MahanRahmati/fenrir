@@ -1,6 +1,6 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Span;
 use ratatui::widgets::{Block, BorderType, Borders, Paragraph, Widget};
 
@@ -31,15 +31,24 @@ impl<'a> Button<'a> {
 
 impl Widget for Button<'_> {
   fn render(self, area: Rect, buf: &mut Buffer) {
-    let style = if self.selected {
-      Style::default().reversed()
+    let (border_style, label_style) = if self.selected {
+      (
+        Style::default().fg(Color::Yellow),
+        Style::default()
+          .fg(Color::Yellow)
+          .add_modifier(Modifier::BOLD),
+      )
     } else {
-      Style::default()
+      (
+        Style::default().fg(Color::DarkGray),
+        Style::default().fg(Color::Gray),
+      )
     };
     let block = Block::default()
       .borders(Borders::ALL)
-      .border_type(BorderType::Rounded);
-    Paragraph::new(Span::styled(self.label, style))
+      .border_type(BorderType::Rounded)
+      .border_style(border_style);
+    Paragraph::new(Span::styled(self.label, label_style))
       .alignment(Alignment::Center)
       .block(block)
       .render(area, buf);
