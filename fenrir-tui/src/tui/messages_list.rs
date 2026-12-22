@@ -9,6 +9,7 @@ use ratatui::widgets::{
   Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState,
 };
 
+use crate::tui::TOP_PADDING;
 use crate::tui::icon::BORDER_VERTICAL;
 use crate::tui::message_item::{MessageItem, Role};
 use fenrir_core::session_manager::Message;
@@ -76,7 +77,6 @@ impl MessagesList {
   }
 
   pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
-    self.viewport_height = area.height;
     self.line_ranges.clear();
     let gaps: Vec<usize> = self
       .messages
@@ -116,6 +116,13 @@ impl MessagesList {
     line_count = working_end;
 
     self.line_count = line_count;
+    let scrollable = line_count > area.height as usize;
+    let top_padding = if scrollable && area.height > TOP_PADDING {
+      TOP_PADDING
+    } else {
+      0
+    };
+    self.viewport_height = area.height.saturating_sub(top_padding);
     let max_offset = self.max_offset();
     if self.follow {
       self.offset = max_offset;
@@ -126,7 +133,7 @@ impl MessagesList {
 
     let visible_height = line_count
       .saturating_sub(self.offset)
-      .min(area.height as usize);
+      .min(self.viewport_height as usize);
     let list_height = visible_height as u16;
     let list_area = Rect::new(
       area.x,
@@ -176,7 +183,7 @@ impl MessagesList {
       frame.render_widget(Paragraph::new(lines), list_area);
     }
 
-    let viewport_height = area.height as usize;
+    let viewport_height = self.viewport_height as usize;
     if line_count > viewport_height {
       let scrollbar_length = line_count - viewport_height + 1;
       let mut scrollbar_state = ScrollbarState::new(scrollbar_length)
@@ -189,7 +196,7 @@ impl MessagesList {
           .track_symbol(Some(BORDER_VERTICAL))
           .track_style(Style::new().fg(Color::DarkGray))
           .thumb_style(Style::new().fg(Color::Gray)),
-        area,
+        list_area,
         &mut scrollbar_state,
       );
     }

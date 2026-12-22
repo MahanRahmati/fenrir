@@ -16,7 +16,7 @@ pub fn layout(
   let box_height = input.desired_box_height(area.height.saturating_sub(4));
   let slot_height = box_height + TOP_PADDING;
   let queued_height = if has_queued_messages {
-    queued_messages.desired_height(box_width)
+    queued_messages.desired_height(box_width) + TOP_PADDING
   } else {
     0
   };
@@ -38,10 +38,16 @@ pub fn layout(
     input_inner.height.saturating_sub(TOP_PADDING),
   );
   let queued_messages = if has_queued_messages {
-    queued.inner(Margin {
+    let inner = queued.inner(Margin {
       horizontal: HORIZONTAL_PADDING,
       vertical: 0,
-    })
+    });
+    Rect::new(
+      inner.x,
+      inner.y + TOP_PADDING,
+      inner.width,
+      inner.height.saturating_sub(TOP_PADDING),
+    )
   } else {
     queued
   };
