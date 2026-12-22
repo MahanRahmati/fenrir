@@ -8,7 +8,6 @@ use crate::tui::popup::{Popup, constrained_width};
 
 const BUTTON_HEIGHT: u16 = 3;
 const BUTTON_GAP: u16 = 4;
-const POPUP_PADDING: u16 = 1;
 
 pub struct ConfirmPopup {
   popup: Popup,
@@ -34,10 +33,7 @@ impl ConfirmPopup {
 
     let area = frame.area();
     let popup_width = constrained_width(area.width);
-    let message_width = popup_width
-      .saturating_sub(2)
-      .saturating_sub(POPUP_PADDING * 2)
-      .max(1);
+    let message_width = popup_width.saturating_sub(4).max(1);
     let message_height = Paragraph::new(self.message.as_str())
       .wrap(Wrap { trim: true })
       .line_count(message_width) as u16;
@@ -51,9 +47,9 @@ impl ConfirmPopup {
       self.popup.draw_header(frame, "Confirm", None, popup_area)
     {
       let message_area = Rect::new(
-        content_area.x + POPUP_PADDING,
+        content_area.x,
         content_area.y,
-        message_width,
+        content_area.width.max(1),
         content_area.height.saturating_sub(BUTTON_HEIGHT + 1),
       );
       frame.render_widget(

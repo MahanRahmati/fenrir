@@ -7,6 +7,9 @@ use crate::tui::popup_list::PopupList;
 use fenrir_core::engine::protocol::{PersonaInfo, SessionSummary};
 use fenrir_core::provider_manager::Model;
 use fenrir_core::utils::datetime::format_timestamp;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+
+const DETAIL_GAP: usize = 2;
 
 pub trait PopupItem {
   fn popup_label(&self) -> String;
@@ -83,12 +86,22 @@ impl<T: PopupItem> ListPopup<T> {
         .iter()
         .map(|&index| {
           let item = &items[index];
-          let marker = if current == Some(index) { "*" } else { " " };
-          let label = format!("{marker}{}", item.popup_label());
+          let marker = if current == Some(index) { "●" } else { " " };
+          let prefix = format!("{marker} ");
           let detail = item.popup_detail();
+          let detail_width = UnicodeWidthStr::width(detail.as_str());
+          let max_label_width = popup_width
+            .saturating_sub(detail_width)
+            .saturating_sub(DETAIL_GAP);
+          let label_text = truncate_to_width(
+            &item.popup_label(),
+            max_label_width
+              .saturating_sub(UnicodeWidthStr::width(prefix.as_str())),
+          );
+          let label = format!("{prefix}{label_text}");
+          let label_width = UnicodeWidthStr::width(label.as_str());
           let spacer_width = popup_width
-            .saturating_sub(4)
-            .saturating_sub(label.len() + detail.len());
+            .saturating_sub(label_width.saturating_add(detail_width));
           let spacer = " ".repeat(spacer_width);
           return ListItem::new(Line::from(format!("{label}{spacer}{detail}")));
         })
@@ -118,4 +131,28 @@ impl<T: PopupItem> ListPopup<T> {
   pub fn is_open(&self) -> bool {
     return self.list.is_open();
   }
+}
+
+fn truncate_to_width(text: &str, max_width: usize) -> String {
+  if UnicodeWidthStr::width(text) <= max_width {
+    return text.to_string();
+  }
+  if max_width == 0 {
+    return String::new();
+  }
+  if max_width == 1 {
+    return "…".to_string();
+  }
+  let mut result = String::new();
+  let mut width = 0;
+  for character in text.chars() {
+    let character_width = UnicodeWidthChar::width(character).unwrap_or(0);
+    if width + character_width > max_width - 1 {
+      break;
+    }
+    result.push(character);
+    width += character_width;
+  }
+  result.push('…');
+  return result;
 }

@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
+use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState};
+use unicode_width::UnicodeWidthStr;
 
 use crate::tui::input::Input;
 use crate::tui::popup::Popup;
@@ -17,6 +18,7 @@ use fenrir_core::utils::process;
 
 const MAX_RESULTS: usize = 10;
 const MAX_POPUP_HEIGHT: usize = 10;
+const DETAIL_GAP: usize = 2;
 
 #[derive(Clone, Copy, PartialEq)]
 enum CompletionKind {
@@ -172,32 +174,55 @@ impl CompletionPopup {
     if let Some(list_area) =
       self.popup.draw_header(frame, title, None, popup_area)
     {
+      let label_width = self.detail_label_width();
       let items: Vec<ListItem> = self
         .candidates
         .iter()
-        .map(|item| self.build_list_item(item))
+        .map(|item| self.build_list_item(item, label_width))
         .collect();
-      let list = List::new(items).highlight_style(Style::default().reversed());
+      let list = List::new(items)
+        .highlight_style(Style::default().reversed().fg(Color::Reset));
       let mut list_state = ListState::default();
       list_state.select(Some(self.selected_index));
       frame.render_stateful_widget(list, list_area, &mut list_state);
     }
   }
 
-  fn build_list_item(&self, item: &CompletionItem) -> ListItem<'static> {
-    let mut spans = match self.kind {
+  fn item_label(&self, item: &CompletionItem) -> String {
+    return match self.kind {
       Some(CompletionKind::Mention) => {
-        let display =
-          format!("{}{}", item.text, if item.is_dir { "/" } else { "" });
-        vec![Span::raw(display)]
+        format!("{}{}", item.text, if item.is_dir { "/" } else { "" })
       }
-      Some(CompletionKind::SlashCommand) => {
-        vec![Span::raw(format!("/{}", item.text))]
-      }
-      None => vec![Span::raw(item.text.clone())],
+      Some(CompletionKind::SlashCommand) => format!("/{}", item.text),
+      None => item.text.clone(),
     };
+  }
+
+  fn detail_label_width(&self) -> usize {
+    return self
+      .candidates
+      .iter()
+      .filter(|item| item.detail.is_some())
+      .map(|item| UnicodeWidthStr::width(self.item_label(item).as_str()))
+      .max()
+      .unwrap_or(0);
+  }
+
+  fn build_list_item(
+    &self,
+    item: &CompletionItem,
+    label_width: usize,
+  ) -> ListItem<'static> {
+    let label = self.item_label(item);
+    let mut spans = vec![Span::raw(label.clone())];
     if let Some(detail) = &item.detail {
-      spans.push(Span::raw(format!("  {detail}")));
+      let width = UnicodeWidthStr::width(label.as_str());
+      let padding = label_width.saturating_sub(width) + DETAIL_GAP;
+      spans.push(Span::raw(" ".repeat(padding)));
+      spans.push(Span::styled(
+        detail.clone(),
+        Style::default().fg(Color::DarkGray),
+      ));
     }
     return ListItem::new(Line::from(spans));
   }

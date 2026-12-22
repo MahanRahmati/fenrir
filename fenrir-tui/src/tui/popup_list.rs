@@ -61,7 +61,7 @@ impl PopupList {
         return;
       }
 
-      let items = build_items(popup_area.width as usize, matches);
+      let items = build_items(list_area.width as usize, matches);
       let list = List::new(items).highlight_style(Style::default().reversed());
       frame.render_stateful_widget(list, list_area, &mut self.list_state);
 

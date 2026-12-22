@@ -9,6 +9,7 @@ use crate::tui::icon::{
 };
 
 const BORDER_STYLE: Style = Style::new().fg(Color::Yellow);
+const PADDING: u16 = 1;
 
 pub fn constrained_width(screen_width: u16) -> u16 {
   return screen_width.saturating_mul(50).saturating_div(100).min(80);
@@ -47,10 +48,12 @@ impl Popup {
     );
     let inner_x = popup_area.x + 1;
     let inner_width = popup_area.width.saturating_sub(2);
+    let content_x = inner_x + PADDING;
+    let content_width = inner_width.saturating_sub(PADDING * 2);
     let mut y = popup_area.y + 1;
     frame.render_widget(
-      Paragraph::new(format!(" {title}")),
-      Rect::new(inner_x, y, inner_width, 1),
+      Paragraph::new(title),
+      Rect::new(content_x, y, content_width, 1),
     );
     y += 1;
     render_separator(frame, popup_area.x, y, popup_area.width);
@@ -58,15 +61,15 @@ impl Popup {
     if let Some(query) = search {
       let (text, style) = if query.is_empty() {
         (
-          " Type to filter".to_string(),
+          "Type to filter".to_string(),
           Style::default().fg(Color::DarkGray),
         )
       } else {
-        (format!(" {query}"), Style::default())
+        (query.to_string(), Style::default())
       };
       frame.render_widget(
         Paragraph::new(Line::styled(text, style)),
-        Rect::new(inner_x, y, inner_width, 1),
+        Rect::new(content_x, y, content_width, 1),
       );
       y += 1;
       render_separator(frame, popup_area.x, y, popup_area.width);
@@ -74,7 +77,7 @@ impl Popup {
     }
     let content_height =
       popup_area.bottom().saturating_sub(1).saturating_sub(y);
-    return Some(Rect::new(inner_x, y, inner_width, content_height));
+    return Some(Rect::new(content_x, y, content_width, content_height));
   }
 
   pub fn open_popup(&mut self) {
