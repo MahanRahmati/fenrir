@@ -12,7 +12,7 @@ const BUTTON_GAP: u16 = 4;
 pub struct ConfirmPopup {
   popup: Popup,
   message: String,
-  selected: bool,
+  cancel_selected: bool,
   confirmed: bool,
 }
 
@@ -21,7 +21,7 @@ impl ConfirmPopup {
     return Self {
       popup: Popup::new(),
       message: String::new(),
-      selected: false,
+      cancel_selected: true,
       confirmed: false,
     };
   }
@@ -56,8 +56,8 @@ impl ConfirmPopup {
         Paragraph::new(self.message.as_str()).wrap(Wrap { trim: true }),
         message_area,
       );
-      let confirm = Button::new("Confirm").selected(!self.selected);
-      let cancel = Button::new("Cancel").selected(self.selected);
+      let confirm = Button::new("Confirm").selected(!self.cancel_selected);
+      let cancel = Button::new("Cancel").selected(self.cancel_selected);
       let buttons_width = confirm.width() + BUTTON_GAP + cancel.width();
       let buttons_x =
         content_area.x + content_area.width.saturating_sub(buttons_width) / 2;
@@ -85,11 +85,11 @@ impl ConfirmPopup {
 
     match key {
       KeyCode::Left | KeyCode::Right => {
-        self.selected = !self.selected;
+        self.cancel_selected = !self.cancel_selected;
         return true;
       }
       KeyCode::Enter => {
-        self.confirmed = !self.selected;
+        self.confirmed = !self.cancel_selected;
         self.popup.close_popup();
         return true;
       }
@@ -105,7 +105,7 @@ impl ConfirmPopup {
 
   pub fn open_confirm_popup(&mut self, message: String) {
     self.message = message;
-    self.selected = false;
+    self.cancel_selected = true;
     self.confirmed = false;
     self.popup.open_popup();
   }

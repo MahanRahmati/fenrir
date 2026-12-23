@@ -34,7 +34,7 @@ async fn main() {
   let output = std::env::args()
     .nth(1)
     .map(PathBuf::from)
-    .unwrap_or_else(|| PathBuf::from("target/snapshots"));
+    .unwrap_or_else(|| PathBuf::from("target/snapshot-render"));
   fs::create_dir_all(&output).expect("output directory should be created");
 
   let scenarios: Vec<(&str, ScenarioBuilder)> = vec![

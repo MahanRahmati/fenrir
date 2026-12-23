@@ -29,10 +29,10 @@ ci: fmt-check clippy test
 snapshots:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	render_dir="target/snapshots"
+	render_dir="target/snapshot-render"
 	saved_dir="fenrir-tui/tests/snapshots"
-	diff_dir="$render_dir/diffs"
-	rm -rf "$render_dir"
+	diff_dir="$saved_dir/diffs"
+	rm -rf "$render_dir" "$diff_dir"
 	mkdir -p "$render_dir/png" "$diff_dir" "$saved_dir"
 	TZ=UTC cargo run --example render_snapshots -p fenrir-tui -- "$render_dir"
 	for svg in "$render_dir"/*.svg; do
