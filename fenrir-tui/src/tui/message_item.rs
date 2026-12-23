@@ -7,6 +7,7 @@ use ratatui::text::{Line, Span};
 use crate::tui::HORIZONTAL_PADDING;
 use crate::tui::container::Container;
 use crate::tui::markdown;
+use crate::tui::utils::truncation::truncate_end;
 use fenrir_core::tool_manager::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,
 };
@@ -313,7 +314,7 @@ impl MessageItem {
     let icon = format!("{} ", view.icon);
     let mut spans = vec![Span::styled(icon, icon_style)];
     spans.push(Span::styled(
-      truncate_line(&label, width.saturating_sub(2)),
+      truncate_end(&label, width.saturating_sub(2) as usize),
       label_style,
     ));
     let mut lines: Vec<Line<'static>> = vec![Line::from(spans)];
@@ -470,18 +471,4 @@ fn boxed_lines(lines: Vec<Line<'static>>, width: u16) -> Vec<Line<'static>> {
     .trim(false)
     .build()
     .render_lines(width);
-}
-
-fn truncate_line(text: &str, width: u16) -> String {
-  let width = width as usize;
-  let text_len = text.chars().count();
-  if text_len <= width {
-    return text.to_string();
-  }
-  if width <= 3 {
-    return ".".repeat(width);
-  }
-  let mut truncated: String = text.chars().take(width - 3).collect();
-  truncated.push_str("...");
-  return truncated;
 }

@@ -1,10 +1,10 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
-use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::ListItem;
 
 use crate::tui::popup_list::PopupList;
+use crate::tui::utils::truncation::truncate_end;
 use fenrir_core::engine::protocol::{PersonaInfo, SessionSummary};
 use fenrir_core::provider_manager::Model;
 use fenrir_core::utils::datetime::format_timestamp;
@@ -93,7 +93,7 @@ impl<T: PopupItem> ListPopup<T> {
           let max_label_width = popup_width
             .saturating_sub(detail_width)
             .saturating_sub(DETAIL_GAP);
-          let label_text = truncate_to_width(
+          let label_text = truncate_end(
             &item.popup_label(),
             max_label_width.saturating_sub(Span::raw(prefix.as_str()).width()),
           );
@@ -134,29 +134,4 @@ impl<T: PopupItem> ListPopup<T> {
   pub fn is_open(&self) -> bool {
     return self.list.is_open();
   }
-}
-
-fn truncate_to_width(text: &str, max_width: usize) -> String {
-  let span = Span::raw(text);
-  if span.width() <= max_width {
-    return text.to_string();
-  }
-  if max_width == 0 {
-    return String::new();
-  }
-  if max_width == 1 {
-    return "…".to_string();
-  }
-  let mut result = String::new();
-  let mut width = 0;
-  for grapheme in span.styled_graphemes(Style::default()) {
-    let grapheme_width = Span::raw(grapheme.symbol).width();
-    if width + grapheme_width > max_width - 1 {
-      break;
-    }
-    result.push_str(grapheme.symbol);
-    width += grapheme_width;
-  }
-  result.push('…');
-  return result;
 }

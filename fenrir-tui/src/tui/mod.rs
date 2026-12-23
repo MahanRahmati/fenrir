@@ -18,6 +18,7 @@ mod sessions_sidebar;
 mod sidebar;
 mod spinner;
 mod statusline;
+mod utils;
 mod view;
 
 use std::time::{Duration, Instant};

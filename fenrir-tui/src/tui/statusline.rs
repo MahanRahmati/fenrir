@@ -3,10 +3,10 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::tui::spinner::Spinner;
+use crate::tui::utils::truncation::{Truncation, display_width, truncate};
 use fenrir_core::provider_manager::ChatUsage;
 use fenrir_core::utils::path;
 use fenrir_core::utils::usage::format_usage;
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 const PADDING: usize = 1;
 const GAP: usize = 1;
@@ -25,13 +25,6 @@ struct RetryStatus {
   attempt: u32,
   max_attempts: u32,
   delay_seconds: u64,
-}
-
-#[derive(Clone, Copy)]
-enum Truncation {
-  Start,
-  End,
-  PathStart,
 }
 
 struct Segment {
@@ -237,85 +230,4 @@ fn push_segments(spans: &mut Vec<Span<'static>>, segments: Vec<Segment>) {
 fn segments_width(segments: &[Segment]) -> usize {
   let text: usize = segments.iter().map(Segment::width).sum();
   return text + segments.len().saturating_sub(1) * GAP;
-}
-
-fn display_width(text: &str) -> usize {
-  return UnicodeWidthStr::width(text);
-}
-
-fn take_within(chars: impl Iterator<Item = char>, max_width: usize) -> String {
-  let mut result = String::new();
-  let mut width = 0;
-  for character in chars {
-    let character_width = UnicodeWidthChar::width(character).unwrap_or(0);
-    if width + character_width > max_width {
-      break;
-    }
-    result.push(character);
-    width += character_width;
-  }
-  return result;
-}
-
-fn truncate(text: &str, max: usize, truncation: Truncation) -> String {
-  if display_width(text) <= max {
-    return text.to_string();
-  }
-  if max == 0 {
-    return String::new();
-  }
-  if max == 1 {
-    return "…".to_string();
-  }
-  let budget = max - 1;
-  return match truncation {
-    Truncation::Start => {
-      let tail = take_within(text.chars().rev(), budget);
-      let mut result = String::from("…");
-      result.extend(tail.chars().rev());
-      result
-    }
-    Truncation::End => {
-      let mut result = take_within(text.chars(), budget);
-      result.push('…');
-      result
-    }
-    Truncation::PathStart => truncate_path_start(text, max),
-  };
-}
-
-fn truncate_path_start(text: &str, max: usize) -> String {
-  let (root, rest) = if let Some(rest) = text.strip_prefix("~/") {
-    ("~/", rest)
-  } else if let Some(rest) = text.strip_prefix('/') {
-    ("/", rest)
-  } else {
-    ("", text)
-  };
-  let components: Vec<&str> = rest
-    .split('/')
-    .filter(|component| !component.is_empty())
-    .collect();
-  let prefix_width = display_width(root) + display_width("…/");
-  if components.is_empty() || prefix_width >= max {
-    return truncate(text, max, Truncation::Start);
-  }
-  let budget = max - prefix_width;
-  let mut tail = Vec::new();
-  let mut tail_width = 0;
-  for component in components.iter().rev() {
-    let component_width = display_width(component);
-    let separator = usize::from(!tail.is_empty());
-    if tail_width + separator + component_width > budget {
-      break;
-    }
-    tail.push(*component);
-    tail_width += separator + component_width;
-  }
-  if tail.is_empty() {
-    let last = components[components.len() - 1];
-    return format!("{root}…/{}", truncate(last, budget, Truncation::End));
-  }
-  tail.reverse();
-  return format!("{root}…/{}", tail.join("/"));
 }

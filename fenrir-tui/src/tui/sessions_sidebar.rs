@@ -17,6 +17,7 @@ use uuid::Uuid;
 use crate::tui::icon::{BORDER_VERTICAL, STATUS_ICON};
 use crate::tui::sidebar::Sidebar;
 use crate::tui::spinner::Spinner;
+use crate::tui::utils::truncation::truncate_end;
 use fenrir_core::engine::protocol::{SessionStatus, SessionSummary};
 use fenrir_core::utils::datetime::format_timestamp;
 
@@ -243,11 +244,11 @@ impl SessionsSidebar {
             (STATUS_ICON, Style::default().fg(Color::Green))
           }
         };
-        let title = truncate(
+        let title = truncate_end(
           session.title.as_deref().unwrap_or("Untitled Session"),
           width.saturating_sub(3),
         );
-        let timestamp = truncate(
+        let timestamp = truncate_end(
           &format_timestamp(session.last_interaction),
           width.saturating_sub(3),
         );
@@ -366,17 +367,4 @@ impl SessionsSidebar {
   fn page_size(&self) -> usize {
     return (self.list_area.height as usize / 2).max(1);
   }
-}
-
-fn truncate(text: &str, width: usize) -> String {
-  let text_len = text.chars().count();
-  if text_len <= width {
-    return text.to_string();
-  }
-  if width <= 3 {
-    return ".".repeat(width);
-  }
-  let mut truncated: String = text.chars().take(width - 3).collect();
-  truncated.push('…');
-  return truncated;
 }

@@ -7,6 +7,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
 use super::icon::*;
+use crate::tui::utils::truncation::truncate_end_with;
 
 pub fn render(markdown: &str, width: u16) -> Vec<Line<'static>> {
   let width = width.max(1) as usize;
@@ -420,7 +421,7 @@ fn render_code(
   let inner = width - CODE_BORDER_WIDTH;
   lines.push(code_top(width, border));
   if let Some(lang) = lang {
-    let label = truncate_width(lang, inner);
+    let label = truncate_end_with(lang, inner, "");
     if !label.is_empty() {
       lines.push(code_label_line(&label, inner, border));
       lines.push(code_separator(width, border));
@@ -508,23 +509,6 @@ fn wrap_code(line: &str, width: usize) -> Vec<String> {
     chunks.push(String::new());
   }
   return chunks;
-}
-
-fn truncate_width(text: &str, width: usize) -> String {
-  if wrap::width(text) <= width {
-    return text.to_string();
-  }
-  let mut truncated = String::new();
-  let mut used = 0;
-  for ch in text.chars() {
-    let char_width = wrap::char_width(ch);
-    if used + char_width > width {
-      break;
-    }
-    truncated.push(ch);
-    used += char_width;
-  }
-  return truncated;
 }
 
 fn segments(inlines: &[Inline], style: Style) -> Vec<(String, Style)> {

@@ -7,6 +7,7 @@ use ratatui::widgets::{Block, BorderType, Paragraph, Widget, Wrap};
 use crate::tui::icon::{
   BORDER_HORIZONTAL, BORDER_LEFT_JUNCTION, BORDER_RIGHT_JUNCTION,
 };
+use crate::tui::utils::truncation::truncate_end;
 
 pub struct Container<'a> {
   title: Option<String>,
@@ -128,7 +129,7 @@ impl<'a> Container<'a> {
       Some(footer) => footer,
       None => return Vec::new(),
     };
-    let text = truncate_to_width(&footer.footer, width as usize);
+    let text = truncate_end(&footer.footer, width as usize);
     let line = match footer.style {
       Some(style) => Line::from(Span::styled(text, style)),
       None => Line::from(text),
@@ -221,31 +222,6 @@ impl<'a> Container<'a> {
     let line = Line::from(Span::styled(separator, style));
     return line;
   }
-}
-
-fn truncate_to_width(text: &str, max_width: usize) -> String {
-  let span = Span::raw(text);
-  if span.width() <= max_width {
-    return text.to_string();
-  }
-  if max_width == 0 {
-    return String::new();
-  }
-  if max_width == 1 {
-    return "…".to_string();
-  }
-  let mut result = String::new();
-  let mut width = 0;
-  for grapheme in span.styled_graphemes(Style::default()) {
-    let grapheme_width = Span::raw(grapheme.symbol).width();
-    if width + grapheme_width > max_width - 1 {
-      break;
-    }
-    result.push_str(grapheme.symbol);
-    width += grapheme_width;
-  }
-  result.push('…');
-  return result;
 }
 
 fn buffer_lines(buffer: &Buffer) -> Vec<Line<'static>> {
