@@ -14,8 +14,7 @@ mod popup;
 mod popup_list;
 mod popup_search;
 mod queued_messages_list;
-mod sessions_sidebar;
-mod sidebar;
+mod sessions_popup;
 mod spinner;
 mod statusline;
 mod utils;
@@ -36,7 +35,7 @@ use crate::tui::input::Input;
 use crate::tui::list_popup::ListPopup;
 use crate::tui::messages_list::MessagesList;
 use crate::tui::queued_messages_list::QueueMessagesList;
-use crate::tui::sessions_sidebar::SessionsSidebar;
+use crate::tui::sessions_popup::SessionsPopup;
 use crate::tui::statusline::StatusLine;
 use fenrir_core::engine::protocol::{
   CommandInfo, PersonaInfo, SessionStatus, SessionSummary,
@@ -55,9 +54,7 @@ pub struct Tui {
   queued_messages_list: QueueMessagesList,
   running: bool,
   help_popup: HelpPopup,
-  sessions_popup: ListPopup<SessionSummary>,
-  sessions_sidebar: SessionsSidebar,
-  pending_session: Option<Uuid>,
+  sessions_popup: SessionsPopup,
   personas_popup: ListPopup<PersonaInfo>,
   models_popup: ListPopup<Model>,
   confirm_popup: ConfirmPopup,
@@ -81,9 +78,7 @@ impl Tui {
       queued_messages_list: QueueMessagesList::new(),
       running: true,
       help_popup: HelpPopup::new(),
-      sessions_popup: ListPopup::new(),
-      sessions_sidebar: SessionsSidebar::new(),
-      pending_session: None,
+      sessions_popup: SessionsPopup::new(),
       personas_popup: ListPopup::new(),
       models_popup: ListPopup::new(),
       confirm_popup: ConfirmPopup::new(),
@@ -194,7 +189,7 @@ impl Tui {
   pub fn is_animating(&self) -> bool {
     return self.statusline.is_animating()
       || self.messages_list.is_animating()
-      || self.sessions_sidebar.is_animating();
+      || self.sessions_popup.is_animating();
   }
 
   pub fn draw(&mut self, frame: &mut Frame) {
@@ -206,15 +201,7 @@ impl Tui {
       &self.queued_messages_list,
       has_messages,
       has_queued_messages,
-      self.sessions_sidebar.is_visible(),
     );
-
-    if let Some(sidebar_area) = areas.sidebar {
-      self.sessions_sidebar.draw(frame, sidebar_area);
-    } else {
-      self.sessions_sidebar.clear_area();
-      self.sessions_sidebar.set_focused(false);
-    }
 
     if has_messages {
       self.messages_list.draw(frame, areas.messages);
@@ -236,9 +223,7 @@ impl Tui {
       areas.status_bar,
     );
 
-    let sidebar_focused =
-      self.sessions_sidebar.is_shown() && self.sessions_sidebar.is_focused();
-    if !self.any_popup_open() && !sidebar_focused {
+    if !self.any_popup_open() {
       let (cursor_row, cursor_col) = self.input.cursor_position();
       frame.set_cursor_position(Position::new(
         areas.input.x + cursor_col as u16 + 2,
@@ -246,7 +231,7 @@ impl Tui {
       ));
     }
 
-    self.sessions_popup.draw(frame, "Sessions");
+    self.sessions_popup.draw(frame);
     self.personas_popup.draw(frame, "Personas");
     self.models_popup.draw(frame, "Models");
     self.help_popup.draw(frame);
@@ -264,13 +249,8 @@ impl Tui {
 
   pub async fn handle_event(&mut self, event: Event) -> Option<String> {
     if let Event::Mouse(mouse) = &event {
-      if !self.any_popup_open()
-        && self.sessions_sidebar.contains(mouse.column, mouse.row)
-      {
-        if let Some(session_id) = self.sessions_sidebar.handle_mouse(mouse) {
-          self.pending_session = Some(session_id);
-          self.sessions_sidebar.set_focused(false);
-        }
+      if self.sessions_popup.is_open() {
+        self.sessions_popup.handle_mouse(mouse);
       } else {
         self.messages_list.handle_mouse(mouse);
       }
@@ -286,9 +266,6 @@ impl Tui {
       if self.help_popup.handle_input(key.code) {
         return None;
       }
-      if self.sessions_popup.handle_input(key.code) {
-        return None;
-      }
       if self.personas_popup.handle_input(key.code) {
         return None;
       }
@@ -299,37 +276,12 @@ impl Tui {
       if key.code == KeyCode::Char('b')
         && key.modifiers.contains(KeyModifiers::CONTROL)
       {
-        self.sessions_sidebar.toggle();
-        if !self.sessions_sidebar.is_visible() {
-          self.sessions_sidebar.set_focused(false);
-        }
+        self.sessions_popup.toggle();
         return None;
       }
 
-      if self.sessions_sidebar.is_focused() {
-        match key.code {
-          KeyCode::Esc | KeyCode::Tab => {
-            self.sessions_sidebar.set_focused(false);
-            return None;
-          }
-          KeyCode::Up
-          | KeyCode::Down
-          | KeyCode::PageUp
-          | KeyCode::PageDown
-          | KeyCode::Home
-          | KeyCode::End => {
-            self.sessions_sidebar.handle_key(key.code);
-            return None;
-          }
-          KeyCode::Enter => {
-            if let Some(session_id) = self.sessions_sidebar.selected_session() {
-              self.pending_session = Some(session_id);
-            }
-            self.sessions_sidebar.set_focused(false);
-            return None;
-          }
-          _ => self.sessions_sidebar.set_focused(false),
-        }
+      if self.sessions_popup.handle_input(key.code) {
+        return None;
       }
 
       if is_shift_enter {
@@ -350,11 +302,6 @@ impl Tui {
           .handle_input(key.code, &mut self.input)
           .await
       {
-        return None;
-      }
-
-      if key.code == KeyCode::Tab && self.sessions_sidebar.is_shown() {
-        self.sessions_sidebar.set_focused(true);
         return None;
       }
 
@@ -549,22 +496,23 @@ impl Tui {
     sessions: Vec<SessionSummary>,
     current_session: Option<Uuid>,
   ) {
-    let current =
-      current_session.and_then(|id| sessions.iter().position(|s| s.id == id));
-    self.sessions_popup.open(sessions, current);
+    self.sessions_popup.open(sessions, current_session);
   }
 
   pub fn get_selected_session(&mut self) -> Option<Uuid> {
-    let index = self.sessions_popup.take_selected_index()?;
-    return self.sessions_popup.item(index).map(|session| session.id);
+    return self.sessions_popup.take_selected();
   }
 
   pub fn sessions_popup_open(&self) -> bool {
     return self.sessions_popup.is_open();
   }
 
+  pub fn set_now(&mut self, timestamp: i64) {
+    self.sessions_popup.set_now(timestamp);
+  }
+
   pub fn update_sessions(&mut self, sessions: Vec<SessionSummary>) {
-    self.sessions_sidebar.update_sessions(sessions);
+    self.sessions_popup.update_sessions(sessions);
   }
 
   pub fn update_session_status(
@@ -573,24 +521,20 @@ impl Tui {
     status: SessionStatus,
   ) {
     self
-      .sessions_sidebar
+      .sessions_popup
       .update_session_status(session_id, status);
   }
 
   pub fn sync_session(&mut self, summary: &SessionSummary) {
-    self.sessions_sidebar.sync_session(summary.clone());
+    self.sessions_popup.sync_session(summary.clone());
   }
 
   pub fn update_session_title(&mut self, session_id: Uuid, title: String) {
-    self.sessions_sidebar.update_title(session_id, title);
+    self.sessions_popup.update_title(session_id, title);
   }
 
   pub fn touch_session(&mut self, session_id: Uuid) {
-    self.sessions_sidebar.touch_session(session_id);
-  }
-
-  pub fn take_session_request(&mut self) -> Option<Uuid> {
-    return self.pending_session.take();
+    self.sessions_popup.touch_session(session_id);
   }
 
   pub fn open_personas_popup(

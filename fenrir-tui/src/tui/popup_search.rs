@@ -22,6 +22,14 @@ impl PopupSearch {
     self.refilter();
   }
 
+  pub fn update_searchable(&mut self, searchable: Vec<String>) {
+    self.searchable = searchable
+      .into_iter()
+      .map(|text| text.to_lowercase())
+      .collect();
+    self.refilter();
+  }
+
   pub fn query(&self) -> &str {
     return &self.query;
   }

@@ -45,13 +45,13 @@ async fn main() {
     ("compaction", compaction_scenario),
     ("message_spacing", message_spacing_scenario),
     ("tool_call_states", tool_call_states_scenario),
-    ("sidebar_scroll", sidebar_scroll_scenario),
     ("queued", queued_scenario),
     ("input_wrap", input_wrap_scenario),
     ("statusline", statusline_scenario),
     ("statusline_retry", statusline_retry_scenario),
     ("statusline_retry_closed", statusline_retry_closed_scenario),
     ("sessions_popup", sessions_popup_scenario),
+    ("sessions_toggle", sessions_toggle_scenario),
     ("sessions_popup_nav", sessions_popup_nav_scenario),
     ("sessions_popup_scroll", sessions_popup_scroll_scenario),
     ("sessions_popup_unicode", sessions_popup_unicode_scenario),
@@ -65,9 +65,14 @@ async fn main() {
   for (name, build) in scenarios {
     for (width, height) in [(120, 40), (80, 24)] {
       let mut scenario = build();
-      scenario.run().await;
       let mut terminal = Terminal::new(TestBackend::new(width, height))
         .expect("test terminal should be created");
+      if scenario.initial_draw {
+        terminal
+          .draw(|frame| scenario.tui.draw(frame))
+          .expect("initial frame should render");
+      }
+      scenario.run().await;
       terminal
         .draw(|frame| scenario.tui.draw(frame))
         .expect("frame should render");
@@ -83,24 +88,37 @@ type ScenarioBuilder = fn() -> Scenario;
 
 type ScenarioKey = (KeyCode, KeyModifiers);
 
+fn new_tui(cwd: &str) -> Tui {
+  let mut tui = Tui::new(cwd, false, false);
+  tui.set_now(SESSION_NOW);
+  return tui;
+}
+
 struct Scenario {
   tui: Tui,
   keys: Vec<ScenarioKey>,
   inputs: Vec<String>,
+  initial_draw: bool,
 }
 
 impl Scenario {
   fn new() -> Self {
     return Self {
-      tui: Tui::new(PROJECT_DIR, false, false),
+      tui: new_tui(PROJECT_DIR),
       keys: Vec::new(),
       inputs: Vec::new(),
+      initial_draw: false,
     };
   }
 
   fn with_defaults(mut self) -> Self {
     self.tui.set_persona("default");
     self.tui.set_model("claude-sonnet-4");
+    return self;
+  }
+
+  fn draw_before_keys(mut self) -> Self {
+    self.initial_draw = true;
     return self;
   }
 
@@ -323,7 +341,7 @@ fn compaction_scenario() -> Scenario {
 
 fn statusline_scenario() -> Scenario {
   let mut scenario = Scenario::new().with_defaults();
-  scenario.tui = Tui::new(STATUSLINE_DIR, false, false);
+  scenario.tui = new_tui(STATUSLINE_DIR);
   scenario.tui.set_persona("default");
   scenario.tui.set_model("claude-sonnet-4");
   let all_sessions = sessions();
@@ -367,13 +385,13 @@ fn extended_sessions() -> Vec<SessionSummary> {
   return all_sessions;
 }
 
-fn sidebar_scroll_scenario() -> Scenario {
+fn sessions_toggle_scenario() -> Scenario {
   let mut scenario = Scenario::new().with_defaults();
-  let all_sessions = extended_sessions();
+  let all_sessions = sessions();
   scenario.tui.update_sessions(all_sessions.clone());
   scenario.tui.sync_session(&all_sessions[0]);
-  fill_conversation(&mut scenario.tui);
-  return scenario;
+  let scenario = scenario.draw_before_keys();
+  return scenario.key(KeyCode::Char('b'), KeyModifiers::CONTROL);
 }
 
 fn sessions_popup_scroll_scenario() -> Scenario {

@@ -534,11 +534,9 @@ impl Adapter {
 
   async fn process_mode(&mut self) -> Result<bool> {
     let mut changed = false;
-    if !self.client.state().creating_session
-      && let Some(session_id) = self.tui.take_session_request()
-    {
+    if matches!(self.mode, Mode::Idle) && self.tui.sessions_popup_open() {
       changed = true;
-      self.client.load_session(session_id).await?;
+      self.mode = Mode::Sessions;
     }
 
     if matches!(self.mode, Mode::Sessions) && !self.tui.sessions_popup_open() {

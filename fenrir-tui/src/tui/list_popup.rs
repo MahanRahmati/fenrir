@@ -5,9 +5,8 @@ use ratatui::widgets::ListItem;
 
 use crate::tui::popup_list::PopupList;
 use crate::tui::utils::truncation::{display_width, truncate_end};
-use fenrir_core::engine::protocol::{PersonaInfo, SessionSummary};
+use fenrir_core::engine::protocol::PersonaInfo;
 use fenrir_core::provider_manager::Model;
-use fenrir_core::utils::datetime::format_timestamp;
 
 const DETAIL_GAP: usize = 2;
 
@@ -42,24 +41,6 @@ impl PopupItem for PersonaInfo {
 
   fn popup_search(&self) -> String {
     return format!("{} {}", self.name, self.description);
-  }
-}
-
-impl PopupItem for SessionSummary {
-  fn popup_label(&self) -> String {
-    return self
-      .title
-      .as_deref()
-      .unwrap_or("Untitled Session")
-      .to_string();
-  }
-
-  fn popup_detail(&self) -> String {
-    return format_timestamp(self.last_interaction);
-  }
-
-  fn popup_search(&self) -> String {
-    return self.popup_label();
   }
 }
 
