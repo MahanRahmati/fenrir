@@ -4,7 +4,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::ListItem;
 
 use crate::tui::popup_list::PopupList;
-use crate::tui::utils::truncation::truncate_end;
+use crate::tui::utils::truncation::{display_width, truncate_end};
 use fenrir_core::engine::protocol::{PersonaInfo, SessionSummary};
 use fenrir_core::provider_manager::Model;
 use fenrir_core::utils::datetime::format_timestamp;
@@ -81,35 +81,51 @@ impl<T: PopupItem> ListPopup<T> {
   pub fn draw(&mut self, frame: &mut Frame, title: &str) {
     let items = &self.items;
     let current = self.current;
-    self.list.draw(frame, title, |popup_width, indices| {
-      indices
-        .iter()
-        .map(|&index| {
-          let item = &items[index];
-          let marker = if current == Some(index) { "●" } else { " " };
-          let prefix = format!("{marker} ");
-          let detail = item.popup_detail();
-          let detail_width = Span::raw(detail.as_str()).width();
-          let max_label_width = popup_width
-            .saturating_sub(detail_width)
-            .saturating_sub(DETAIL_GAP);
-          let label_text = truncate_end(
-            &item.popup_label(),
-            max_label_width.saturating_sub(Span::raw(prefix.as_str()).width()),
-          );
-          let label = format!("{prefix}{label_text}");
-          let label_width = Span::raw(label.as_str()).width();
-          let spacer_width = popup_width
-            .saturating_sub(label_width.saturating_add(detail_width));
-          let spacer = " ".repeat(spacer_width);
-          return ListItem::new(Line::from(vec![
-            Span::raw(label),
-            Span::raw(spacer),
-            Span::raw(detail),
-          ]));
-        })
-        .collect()
-    });
+    let item_width = items
+      .iter()
+      .enumerate()
+      .map(|(index, item)| {
+        let marker = if current == Some(index) { "●" } else { " " };
+        let prefix = format!("{marker} ");
+        return display_width(&prefix)
+          .saturating_add(display_width(&item.popup_label()))
+          .saturating_add(DETAIL_GAP)
+          .saturating_add(display_width(&item.popup_detail()));
+      })
+      .max()
+      .unwrap_or(0);
+    self
+      .list
+      .draw(frame, title, item_width, |popup_width, indices| {
+        indices
+          .iter()
+          .map(|&index| {
+            let item = &items[index];
+            let marker = if current == Some(index) { "●" } else { " " };
+            let prefix = format!("{marker} ");
+            let detail = item.popup_detail();
+            let detail_width = Span::raw(detail.as_str()).width();
+            let max_label_width = popup_width
+              .saturating_sub(detail_width)
+              .saturating_sub(DETAIL_GAP);
+            let label_text = truncate_end(
+              &item.popup_label(),
+              max_label_width
+                .saturating_sub(Span::raw(prefix.as_str()).width()),
+            );
+            let label = format!("{prefix}{label_text}");
+            let label_width = Span::raw(label.as_str()).width();
+            let spacer_width = popup_width
+              .saturating_sub(label_width.saturating_add(detail_width));
+            let spacer = " ".repeat(spacer_width);
+            return ListItem::new(Line::from(vec![
+              Span::raw(label),
+              Span::raw(spacer),
+              Span::raw(detail),
+            ]));
+          })
+          .collect()
+      });
   }
 
   pub fn handle_input(&mut self, key: KeyCode) -> bool {

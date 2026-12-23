@@ -7,10 +7,10 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState};
-use unicode_width::UnicodeWidthStr;
 
 use crate::tui::input::Input;
 use crate::tui::popup::Popup;
+use crate::tui::utils::truncation::{display_width, truncate_end};
 use fenrir_core::command::Command;
 use fenrir_core::files::operations::is_dir;
 use fenrir_core::skill_manager::SkillRegistry;
@@ -175,10 +175,11 @@ impl CompletionPopup {
       self.popup.draw_header(frame, title, None, popup_area)
     {
       let label_width = self.detail_label_width();
+      let max_width = list_area.width as usize;
       let items: Vec<ListItem> = self
         .candidates
         .iter()
-        .map(|item| self.build_list_item(item, label_width))
+        .map(|item| self.build_list_item(item, label_width, max_width))
         .collect();
       let list = List::new(items)
         .highlight_style(Style::default().reversed().fg(Color::Reset));
@@ -203,7 +204,7 @@ impl CompletionPopup {
       .candidates
       .iter()
       .filter(|item| item.detail.is_some())
-      .map(|item| UnicodeWidthStr::width(self.item_label(item).as_str()))
+      .map(|item| display_width(&self.item_label(item)))
       .max()
       .unwrap_or(0);
   }
@@ -212,18 +213,33 @@ impl CompletionPopup {
     &self,
     item: &CompletionItem,
     label_width: usize,
+    max_width: usize,
   ) -> ListItem<'static> {
     let label = self.item_label(item);
-    let mut spans = vec![Span::raw(label.clone())];
-    if let Some(detail) = &item.detail {
-      let width = UnicodeWidthStr::width(label.as_str());
-      let padding = label_width.saturating_sub(width) + DETAIL_GAP;
-      spans.push(Span::raw(" ".repeat(padding)));
-      spans.push(Span::styled(
-        detail.clone(),
-        Style::default().fg(Color::DarkGray),
-      ));
+    let label_display_width = display_width(&label);
+    let Some(detail) = &item.detail else {
+      return ListItem::new(Line::from(Span::raw(truncate_end(
+        &label, max_width,
+      ))));
+    };
+    let padding = label_width.saturating_sub(label_display_width) + DETAIL_GAP;
+    let detail_width = max_width
+      .saturating_sub(label_display_width)
+      .saturating_sub(padding);
+    if detail_width == 0 {
+      let line = format!("{label}{}{detail}", " ".repeat(padding));
+      return ListItem::new(Line::from(Span::raw(truncate_end(
+        &line, max_width,
+      ))));
     }
+    let spans = vec![
+      Span::raw(label),
+      Span::raw(" ".repeat(padding)),
+      Span::styled(
+        truncate_end(detail, detail_width),
+        Style::default().fg(Color::DarkGray),
+      ),
+    ];
     return ListItem::new(Line::from(spans));
   }
 

@@ -8,7 +8,8 @@ use ratatui::widgets::{
 };
 
 use crate::tui::icon::BORDER_VERTICAL;
-use crate::tui::popup::{Popup, constrained_height, constrained_width};
+use crate::tui::popup::{Popup, constrained_height, expanded_width};
+use crate::tui::utils::truncation::{display_width, truncate_end};
 use fenrir_core::engine::protocol::CommandInfo;
 
 const MAX_VISIBLE_ITEMS: u16 = 10;
@@ -37,27 +38,38 @@ impl HelpPopup {
     let num_commands = self.commands.len();
     let popup_height =
       constrained_height(num_commands as u16, MAX_VISIBLE_ITEMS) + 4;
-    let popup_area = area.centered(
-      Constraint::Length(constrained_width(area.width)),
-      Constraint::Length(popup_height.min(area.height)),
-    );
     let visible_rows = popup_height.saturating_sub(4) as usize;
-    let lines: Vec<Line> = self
+    let has_scrollbar = num_commands > visible_rows;
+    let scrollbar_width = u16::from(has_scrollbar) * 2;
+    let content_width = self
       .commands
       .iter()
-      .skip(self.scroll_offset)
-      .take(visible_rows)
-      .map(|cmd| Line::from(format!("{} - {}", cmd.name, cmd.description)))
-      .collect();
-    let paragraph = Paragraph::new(lines);
+      .map(|cmd| display_width(&command_line(cmd)))
+      .max()
+      .unwrap_or(0)
+      .max(display_width("Available Commands"));
+    let popup_width =
+      expanded_width(area.width, content_width + scrollbar_width as usize);
+    let popup_area = area.centered(
+      Constraint::Length(popup_width),
+      Constraint::Length(popup_height.min(area.height)),
+    );
     if let Some(content_area) =
       self
         .popup
         .draw_header(frame, "Available Commands", None, popup_area)
     {
-      let has_scrollbar = num_commands > visible_rows;
-      let scrollbar_width = u16::from(has_scrollbar) * 2;
       let text_width = content_area.width.saturating_sub(scrollbar_width);
+      let lines: Vec<Line> = self
+        .commands
+        .iter()
+        .skip(self.scroll_offset)
+        .take(visible_rows)
+        .map(|cmd| {
+          Line::from(truncate_end(&command_line(cmd), text_width as usize))
+        })
+        .collect();
+      let paragraph = Paragraph::new(lines);
       let text_area = Rect::new(
         content_area.x,
         content_area.y,
@@ -122,4 +134,8 @@ impl HelpPopup {
   pub fn is_open(&self) -> bool {
     return self.popup.is_open();
   }
+}
+
+fn command_line(cmd: &CommandInfo) -> String {
+  return format!("{} - {}", cmd.name, cmd.description);
 }

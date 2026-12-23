@@ -8,7 +8,7 @@ use ratatui::widgets::{
 };
 
 use crate::tui::icon::BORDER_VERTICAL;
-use crate::tui::popup::{Popup, constrained_height, constrained_width};
+use crate::tui::popup::{Popup, constrained_height, expanded_width};
 use crate::tui::popup_search::PopupSearch;
 
 const MAX_VISIBLE_ITEMS: u16 = 10;
@@ -32,17 +32,26 @@ impl PopupList {
     };
   }
 
-  pub fn draw<F>(&mut self, frame: &mut Frame, title: &str, build_items: F)
-  where
+  pub fn draw<F>(
+    &mut self,
+    frame: &mut Frame,
+    title: &str,
+    item_width: usize,
+    build_items: F,
+  ) where
     F: FnOnce(usize, &[usize]) -> Vec<ListItem<'static>>,
   {
     let matches = self.search.matches();
     let item_count = matches.len();
     let area = frame.area();
+    let has_scrollbar = item_count > MAX_VISIBLE_ITEMS as usize;
+    let scrollbar_width = u16::from(has_scrollbar) * 2;
+    let popup_width =
+      expanded_width(area.width, item_width + scrollbar_width as usize);
     let popup_height =
       constrained_height(item_count.max(1) as u16, MAX_VISIBLE_ITEMS) + 6;
     let popup_area = area.centered(
-      Constraint::Length(constrained_width(area.width)),
+      Constraint::Length(popup_width),
       Constraint::Length(popup_height.min(area.height)),
     );
 
@@ -61,8 +70,6 @@ impl PopupList {
         return;
       }
 
-      let has_scrollbar = item_count > MAX_VISIBLE_ITEMS as usize;
-      let scrollbar_width = u16::from(has_scrollbar) * 2;
       let content_width = list_area.width.saturating_sub(scrollbar_width);
       let content_area =
         Rect::new(list_area.x, list_area.y, content_width, list_area.height);
