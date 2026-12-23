@@ -1,6 +1,6 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Constraint;
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::widgets::{
   List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation,
@@ -61,11 +61,16 @@ impl PopupList {
         return;
       }
 
-      let items = build_items(list_area.width as usize, matches);
+      let has_scrollbar = item_count > MAX_VISIBLE_ITEMS as usize;
+      let scrollbar_width = u16::from(has_scrollbar) * 2;
+      let content_width = list_area.width.saturating_sub(scrollbar_width);
+      let content_area =
+        Rect::new(list_area.x, list_area.y, content_width, list_area.height);
+      let items = build_items(content_width as usize, matches);
       let list = List::new(items).highlight_style(Style::default().reversed());
-      frame.render_stateful_widget(list, list_area, &mut self.list_state);
+      frame.render_stateful_widget(list, content_area, &mut self.list_state);
 
-      if item_count > MAX_VISIBLE_ITEMS as usize {
+      if has_scrollbar {
         let mut scrollbar_state =
           ScrollbarState::new(item_count).position(self.selected);
         frame.render_stateful_widget(

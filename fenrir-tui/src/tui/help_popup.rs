@@ -1,6 +1,6 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::Constraint;
+use ratatui::layout::{Constraint, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::Line;
 use ratatui::widgets::{
@@ -55,8 +55,17 @@ impl HelpPopup {
         .popup
         .draw_header(frame, "Available Commands", None, popup_area)
     {
-      frame.render_widget(paragraph, content_area);
-      if num_commands > visible_rows {
+      let has_scrollbar = num_commands > visible_rows;
+      let scrollbar_width = u16::from(has_scrollbar) * 2;
+      let text_width = content_area.width.saturating_sub(scrollbar_width);
+      let text_area = Rect::new(
+        content_area.x,
+        content_area.y,
+        text_width,
+        content_area.height,
+      );
+      frame.render_widget(paragraph, text_area);
+      if has_scrollbar {
         let mut scrollbar_state =
           ScrollbarState::new(num_commands).position(self.scroll_offset);
         frame.render_stateful_widget(

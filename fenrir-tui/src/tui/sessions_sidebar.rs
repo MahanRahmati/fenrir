@@ -212,7 +212,13 @@ impl SessionsSidebar {
       return;
     }
 
-    let width = inner.width as usize;
+    let show_scrollbar =
+      self.sessions.len().saturating_mul(2) > inner.height as usize;
+    let scrollbar_width = u16::from(show_scrollbar) * 2;
+    let content_width = inner.width.saturating_sub(scrollbar_width);
+    let content_area = Rect::new(inner.x, inner.y, content_width, inner.height);
+    self.list_area = content_area;
+    let width = content_width as usize;
     let current = self.current;
     let working_icon = self.spinner.icon();
     let items: Vec<ListItem> = self
@@ -265,9 +271,9 @@ impl SessionsSidebar {
       Style::default()
     };
     let list = List::new(items).highlight_style(highlight);
-    frame.render_stateful_widget(list, inner, &mut self.list_state);
+    frame.render_stateful_widget(list, content_area, &mut self.list_state);
 
-    if self.sessions.len().saturating_mul(2) > inner.height as usize {
+    if show_scrollbar {
       let mut scrollbar_state =
         ScrollbarState::new(self.sessions.len()).position(self.selected);
       frame.render_stateful_widget(
