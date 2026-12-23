@@ -263,7 +263,7 @@ impl SessionsPopup {
     let Some(list_area) =
       self
         .popup
-        .draw_header(frame, "Sessions", Some(query), popup_area)
+        .draw_header(frame, "Sessions", Some(query), true, popup_area)
     else {
       return;
     };

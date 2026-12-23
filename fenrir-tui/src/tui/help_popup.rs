@@ -54,11 +54,13 @@ impl HelpPopup {
       Constraint::Length(popup_width),
       Constraint::Length(popup_height.min(area.height)),
     );
-    if let Some(content_area) =
-      self
-        .popup
-        .draw_header(frame, "Available Commands", None, popup_area)
-    {
+    if let Some(content_area) = self.popup.draw_header(
+      frame,
+      "Available Commands",
+      None,
+      true,
+      popup_area,
+    ) {
       let text_width = content_area.width.saturating_sub(scrollbar_width);
       let lines: Vec<Line> = self
         .commands

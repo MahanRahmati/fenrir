@@ -171,8 +171,9 @@ impl CompletionPopup {
       None => return,
     };
 
-    if let Some(list_area) =
-      self.popup.draw_header(frame, title, None, popup_area)
+    if let Some(list_area) = self
+      .popup
+      .draw_header(frame, title, None, false, popup_area)
     {
       let label_width = self.detail_label_width();
       let max_width = list_area.width as usize;

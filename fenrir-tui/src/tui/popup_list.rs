@@ -59,7 +59,7 @@ impl PopupList {
     if let Some(list_area) =
       self
         .popup
-        .draw_header(frame, title, Some(query), popup_area)
+        .draw_header(frame, title, Some(query), true, popup_area)
     {
       if item_count == 0 {
         frame.render_widget(

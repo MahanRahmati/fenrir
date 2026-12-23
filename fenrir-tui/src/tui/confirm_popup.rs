@@ -1,10 +1,11 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
-use ratatui::layout::{Constraint, Rect};
+use ratatui::layout::Rect;
 use ratatui::widgets::{Paragraph, Wrap};
 
+use crate::tui::HORIZONTAL_PADDING;
 use crate::tui::button::Button;
-use crate::tui::popup::{Popup, constrained_width};
+use crate::tui::popup::Popup;
 
 const BUTTON_HEIGHT: u16 = 3;
 const BUTTON_GAP: u16 = 4;
@@ -32,19 +33,20 @@ impl ConfirmPopup {
     }
 
     let area = frame.area();
-    let popup_width = constrained_width(area.width);
+    let popup_width = area.width.saturating_sub(HORIZONTAL_PADDING * 2).max(1);
     let message_width = popup_width.saturating_sub(4).max(1);
     let message_height = Paragraph::new(self.message.as_str())
       .wrap(Wrap { trim: true })
       .line_count(message_width) as u16;
-    let popup_height = message_height.saturating_add(8).min(area.height);
-    let popup_area = area.centered(
-      Constraint::Length(popup_width),
-      Constraint::Length(popup_height),
-    );
+    let available_height = area.height.saturating_sub(1);
+    let popup_height = message_height.saturating_add(8).min(available_height);
+    let popup_x = area.x + area.width.saturating_sub(popup_width) / 2;
+    let popup_y = area.y + available_height.saturating_sub(popup_height);
+    let popup_area = Rect::new(popup_x, popup_y, popup_width, popup_height);
 
-    if let Some(content_area) =
-      self.popup.draw_header(frame, "Confirm", None, popup_area)
+    if let Some(content_area) = self
+      .popup
+      .draw_header(frame, "Confirm", None, false, popup_area)
     {
       let message_area = Rect::new(
         content_area.x,

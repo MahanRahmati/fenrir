@@ -1,5 +1,5 @@
 use ratatui::Frame;
-use ratatui::layout::Rect;
+use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
@@ -7,6 +7,7 @@ use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use crate::tui::icon::{
   BORDER_HORIZONTAL, BORDER_LEFT_JUNCTION, BORDER_RIGHT_JUNCTION,
 };
+use crate::tui::utils::truncation::display_width;
 
 const BORDER_STYLE: Style = Style::new().fg(Color::Yellow);
 const PADDING: u16 = 1;
@@ -42,6 +43,7 @@ impl Popup {
     frame: &mut Frame,
     title: &str,
     search: Option<&str>,
+    close_hint: bool,
     popup_area: Rect,
   ) -> Option<Rect> {
     if !self.show_popup {
@@ -60,10 +62,27 @@ impl Popup {
     let content_x = inner_x + PADDING;
     let content_width = inner_width.saturating_sub(PADDING * 2);
     let mut y = popup_area.y + 1;
+    let close_width = display_width("Esc Close") as u16;
+    let title_width = if close_hint {
+      content_width.saturating_sub(close_width.saturating_add(2))
+    } else {
+      content_width
+    };
     frame.render_widget(
       Paragraph::new(title),
-      Rect::new(content_x, y, content_width, 1),
+      Rect::new(content_x, y, title_width, 1),
     );
+    if close_hint {
+      let hint = Line::from(vec![
+        Span::styled("Esc", Style::default()),
+        Span::raw(" "),
+        Span::styled("Close", Style::default().fg(Color::DarkGray)),
+      ]);
+      frame.render_widget(
+        Paragraph::new(hint).alignment(Alignment::Right),
+        Rect::new(content_x, y, content_width, 1),
+      );
+    }
     y += 1;
     render_separator(frame, popup_area.x, y, popup_area.width);
     y += 1;
