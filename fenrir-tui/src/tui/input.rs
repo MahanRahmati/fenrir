@@ -5,6 +5,7 @@ use unicode_width::UnicodeWidthChar;
 use crate::tui::container::{Container, Footer};
 
 pub const MAX_INPUT_HEIGHT: u16 = 8;
+const PLACEHOLDER: &str = "Type a message, or / for commands";
 
 struct Row {
   start: usize,
@@ -300,16 +301,29 @@ impl Input {
     self.update_scroll(area_height.saturating_sub(4) as usize);
   }
 
-  pub fn widget(&self, area_height: u16) -> Container<'static> {
+  pub fn widget(
+    &self,
+    area_height: u16,
+    show_placeholder: bool,
+  ) -> Container<'static> {
     let visible = area_height.saturating_sub(4) as usize;
     let wrapped = self.wrapped_lines();
     let start = self.scroll_offset;
     let end = (start + visible).min(wrapped.len());
     let suggestion_style = Style::default().fg(Color::DarkGray);
+    let placeholder_style = Style::default().fg(Color::DarkGray);
     let is_suggestion = self.content.is_empty() && self.suggestion.is_some();
+    let is_placeholder =
+      show_placeholder && self.content.is_empty() && !is_suggestion;
     let lines: Vec<Line> = wrapped[start..end]
       .iter()
       .map(|line| {
+        if is_placeholder {
+          return Line::from(Span::styled(
+            format!(" {PLACEHOLDER}"),
+            placeholder_style,
+          ));
+        }
         let text = format!(" {line}");
         if is_suggestion {
           Line::from(Span::styled(text, suggestion_style))

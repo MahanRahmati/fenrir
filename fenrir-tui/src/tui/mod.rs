@@ -216,7 +216,10 @@ impl Tui {
     self.completion_popup.draw(frame, areas.input);
 
     self.input.update_scroll_for_height(areas.input.height);
-    frame.render_widget(self.input.widget(areas.input.height), areas.input);
+    frame.render_widget(
+      self.input.widget(areas.input.height, !has_messages),
+      areas.input,
+    );
 
     frame.render_widget(
       self.statusline.draw(areas.status_bar.width),
