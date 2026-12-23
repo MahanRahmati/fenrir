@@ -15,7 +15,6 @@ const SPINNER_STYLE: Style = Style::new().fg(Color::Gray);
 const RETRY_STYLE: Style = Style::new().fg(Color::Red);
 const SUBAGENT_STYLE: Style = Style::new().fg(Color::Cyan);
 const USAGE_STYLE: Style = Style::new().fg(Color::Gray);
-const VERSION_STYLE: Style = Style::new().fg(Color::DarkGray);
 
 enum State {
   Idle,
@@ -66,7 +65,6 @@ impl Segment {
 
 pub struct StatusLine {
   cwd: String,
-  version: &'static str,
   usage: Option<ChatUsage>,
   context_window: Option<u64>,
   subagents: usize,
@@ -76,10 +74,8 @@ pub struct StatusLine {
 
 impl StatusLine {
   pub fn new(cwd: &str) -> Self {
-    let version = env!("CARGO_PKG_VERSION");
     return Self {
       cwd: cwd.to_owned(),
-      version,
       usage: None,
       context_window: None,
       subagents: 0,
@@ -188,7 +184,6 @@ impl StatusLine {
     {
       segments.push(Segment::new(usage, USAGE_STYLE));
     }
-    segments.push(Segment::new(format!("v{}", self.version), VERSION_STYLE));
     return segments;
   }
 
