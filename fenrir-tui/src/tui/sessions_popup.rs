@@ -287,7 +287,7 @@ impl SessionsPopup {
     self.list_area = content_area;
     let width = content_width as usize;
     let current = self.current;
-    let working_icon = self.spinner.icon().to_string();
+    let working_icon = self.spinner.frame().to_string();
     let now = self.now;
     let selected = self.selected;
     let matches = self.search.matches().to_vec();

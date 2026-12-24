@@ -1,7 +1,6 @@
 use std::time::{Duration, Instant};
 
-const STATES: [&str; 4] = ["●∙∙∙", "∙●∙∙", "∙∙●∙", "∙∙∙●"];
-const ICON_STATES: [&str; 4] = ["◐", "◓", "◑", "◒"];
+const STATES: [&str; 8] = ["⢎ ", "⠎⠁", "⠊⠑", "⠈⠱", " ⡱", "⢀⡰", "⢄⡠", "⢆⡀"];
 const DURATION: Duration = Duration::from_millis(200);
 
 pub struct Spinner {
@@ -17,10 +16,6 @@ impl Spinner {
 
   pub fn frame(&self) -> &str {
     return STATES[self.tick(STATES.len())];
-  }
-
-  pub fn icon(&self) -> &str {
-    return ICON_STATES[self.tick(ICON_STATES.len())];
   }
 
   fn tick(&self, states: usize) -> usize {
