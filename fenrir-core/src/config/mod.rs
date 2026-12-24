@@ -105,9 +105,7 @@ pub struct ProviderModel {
 pub struct PermissionsConfig {
   pub datetime: bool,
   pub read_file: bool,
-  pub write_file: bool,
-  pub edit_file: bool,
-  pub remove_file: bool,
+  pub patch_file: bool,
   pub find_file: bool,
   pub find_text: bool,
   pub list_directories: bool,
@@ -132,9 +130,7 @@ impl Default for PermissionsConfig {
     return Self {
       datetime: true,
       read_file: true,
-      write_file: true,
-      edit_file: true,
-      remove_file: true,
+      patch_file: true,
       find_file: true,
       find_text: true,
       list_directories: true,

@@ -30,14 +30,14 @@ use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
 use crate::tool_manager::tool::ToolSpec;
 use crate::tool_manager::{
-  EDIT_FILE_TOOL_NAME, GOAL_CHECK_TOOL_NAME, SHELL_TOOL_NAME,
-  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME, WRITE_FILE_TOOL_NAME,
+  GOAL_CHECK_TOOL_NAME, PATCH_FILE_TOOL_NAME, SHELL_TOOL_NAME,
+  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
 };
 use crate::utils::datetime::get_current_datetime;
 use crate::vlog;
 
 const TOOLS: &str = "Use tools when appropriate.";
-const EDIT: &str = "Before editing files, read them with `append_loc=true` for accurate line numbers. Prefer many small edits over one large one.";
+const EDIT: &str = "Before editing a file, read it first. Use `patch_file` with one exact hunk for one file. Copy context lines exactly and include enough lines for a unique match.";
 const GOAL: &str = "When a task needs more than one trivial step, call `subagent` before you read, list, search, inspect project context, or edit. Delegate when the task spans multiple files or areas, needs exploration or research, takes several steps or changes, or would produce more output than fits in the conversation. Do trivial work yourself: one lookup, one known file, or a one-line answer. Start a todo list first if the task has several steps. Split independent work across subagents. When a subagent returns, call `goal_check` with the goal before you report. If the judge lists gaps, add them to the goal and call `subagent` again. Report to the user only after the judge confirms the goal is achieved.";
 const TODO_LIST: &str = "For complex multi-step work, maintain a todo list with `todo_list`: keep exactly one item in_progress at a time, mark items completed as you go, and update the list after each step.";
 const SHELL: &str = "Use shell for commands that existing tools do not cover and prefer dedicated tools over shell commands as much as possible.";
@@ -425,19 +425,19 @@ impl Prompt {
     for instruction in persona.instructions() {
       guidelines.push(instruction);
     }
-    let can_edit = persona.allowed_tools().allows(EDIT_FILE_TOOL_NAME);
-    let can_write =
-      can_edit || persona.allowed_tools().allows(WRITE_FILE_TOOL_NAME);
+    let can_patch = persona.allowed_tools().allows(PATCH_FILE_TOOL_NAME);
 
     guidelines.push(TOOLS);
-    if config.permissions.read_file && config.permissions.edit_file && can_edit
+    if config.permissions.read_file
+      && config.permissions.patch_file
+      && can_patch
     {
       guidelines.push(EDIT);
     }
-    if config.general.restrict_write_tools_to_cwd && can_write {
+    if config.general.restrict_write_tools_to_cwd && can_patch {
       guidelines.push(CWD_RESTRICTED);
     }
-    if can_write {
+    if can_patch {
       guidelines.push(VERIFY);
     }
     if !is_subagent

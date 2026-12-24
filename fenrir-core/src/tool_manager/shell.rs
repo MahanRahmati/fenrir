@@ -109,9 +109,8 @@ pub fn denied_reason(params: &ToolParams, deny: &[String]) -> Option<String> {
     "ls" | "tree" | "exa" => Some("list_directories"),
     "find" | "fd" => Some("find_file"),
     "grep" | "rg" | "ag" | "ack" => Some("find_text"),
-    "rm" => Some("remove_file"),
+    "rm" | "sed" | "awk" => Some("patch_file"),
     "date" => Some("date_time"),
-    "sed" | "awk" => Some("edit_file"),
     _ => None,
   };
   if let Some(tool) = tool {

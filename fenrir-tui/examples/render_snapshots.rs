@@ -194,7 +194,7 @@ fn sessions() -> Vec<SessionSummary> {
     .collect();
 }
 
-fn edit_preview() -> ToolPreview {
+fn patch_preview() -> ToolPreview {
   return ToolPreview::with_summary(
     vec![
       ToolPreviewLine::numbered(
@@ -220,7 +220,7 @@ fn edit_preview() -> ToolPreview {
       ToolPreviewLine::numbered(ToolPreviewLineKind::Added, 41, "  width,"),
       ToolPreviewLine::numbered(ToolPreviewLineKind::Added, 42, ");"),
     ],
-    "Updated 1 of 1 hunk",
+    "+4 -1",
   );
 }
 
@@ -252,13 +252,13 @@ fn fill_conversation(tui: &mut Tui) {
   );
   tui.add_tool_call(
     "call-1".to_string(),
-    "edit_file".to_string(),
-    r#"{"path":"fenrir-tui/src/tui/sessions_sidebar.rs","start_line":38,"end_line":42,"new_content":"let timestamp = truncate(&format_timestamp(session.last_interaction), width);"}"#.to_string(),
-    Some(edit_preview()),
+    "patch_file".to_string(),
+    r#"{"path":"fenrir-tui/src/tui/sessions_sidebar.rs","patch":"*** Update File\n@@ let title = truncate(session.title, width);\n let title = truncate(session.title, width);\n-let timestamp = format_timestamp(session.last_interaction);\n+let timestamp = truncate(\n+  &format_timestamp(session.last_interaction),\n+  width,\n+);"}"#.to_string(),
+    Some(patch_preview()),
   );
   tui.add_tool_result(
     "call-1".to_string(),
-    "Successfully edited fenrir-tui/src/tui/sessions_sidebar.rs".to_string(),
+    "Successfully updated 'fenrir-tui/src/tui/sessions_sidebar.rs'".to_string(),
     false,
   );
   tui.add_tool_call(
@@ -442,13 +442,13 @@ fn message_spacing_scenario() -> Scenario {
   );
   scenario.tui.add_tool_call(
     "call-spacing".to_string(),
-    "edit_file".to_string(),
-    r#"{"path":"fenrir-tui/src/tui/sessions_sidebar.rs","start_line":38,"end_line":42,"new_content":"let timestamp = truncate(&format_timestamp(session.last_interaction), width);"}"#.to_string(),
-    Some(edit_preview()),
+    "patch_file".to_string(),
+    r#"{"path":"fenrir-tui/src/tui/sessions_sidebar.rs","patch":"*** Update File\n@@ let title = truncate(session.title, width);\n let title = truncate(session.title, width);\n-let timestamp = format_timestamp(session.last_interaction);\n+let timestamp = truncate(\n+  &format_timestamp(session.last_interaction),\n+  width,\n+);"}"#.to_string(),
+    Some(patch_preview()),
   );
   scenario.tui.add_tool_result(
     "call-spacing".to_string(),
-    "Successfully edited fenrir-tui/src/tui/sessions_sidebar.rs".to_string(),
+    "Successfully updated 'fenrir-tui/src/tui/sessions_sidebar.rs'".to_string(),
     false,
   );
   scenario

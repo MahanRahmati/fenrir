@@ -2,7 +2,6 @@ mod browser;
 mod control_keyboard;
 mod date_time;
 mod ddg;
-mod edit_file;
 mod find_file;
 mod find_text;
 mod git;
@@ -10,27 +9,25 @@ mod goal_check;
 mod list_directories;
 mod music;
 mod notify;
+mod patch_file;
 mod project_context;
 mod read_file;
 mod read_pdf;
-mod remove_file;
 mod screenshot;
 mod shell;
 mod skill;
 mod subagent;
 mod todo_list;
 mod weather;
-mod write_file;
 
 use crate::tool_manager::{
   BROWSER_TOOL_NAME, CONTROL_KEYBOARD_TOOL_NAME, DATE_TIME_TOOL_NAME,
-  DDG_TOOL_NAME, EDIT_FILE_TOOL_NAME, FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME,
-  GIT_TOOL_NAME, GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME,
-  MUSIC_TOOL_NAME, NOTIFY_TOOL_NAME, PROJECT_CONTEXT_TOOL_NAME,
-  READ_FILE_TOOL_NAME, READ_PDF_TOOL_NAME, REMOVE_FILE_TOOL_NAME,
-  SCREENSHOT_TOOL_NAME, SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME,
-  TODO_LIST_TOOL_NAME, ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME,
-  WRITE_FILE_TOOL_NAME,
+  DDG_TOOL_NAME, FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME, GIT_TOOL_NAME,
+  GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME, MUSIC_TOOL_NAME,
+  NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PROJECT_CONTEXT_TOOL_NAME,
+  READ_FILE_TOOL_NAME, READ_PDF_TOOL_NAME, SCREENSHOT_TOOL_NAME,
+  SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
+  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME,
 };
 
 pub const TOOL_CALL_ICON: &str = "●";
@@ -64,7 +61,6 @@ pub fn tool_call_view(
     CONTROL_KEYBOARD_TOOL_NAME => control_keyboard::view(arguments),
     DATE_TIME_TOOL_NAME => date_time::view(arguments),
     DDG_TOOL_NAME => ddg::view(arguments),
-    EDIT_FILE_TOOL_NAME => edit_file::view(arguments, preview),
     FIND_FILE_TOOL_NAME => find_file::view(arguments),
     FIND_TEXT_TOOL_NAME => find_text::view(arguments),
     GIT_TOOL_NAME => git::view(arguments),
@@ -72,17 +68,16 @@ pub fn tool_call_view(
     LIST_DIRECTORIES_TOOL_NAME => list_directories::view(arguments),
     MUSIC_TOOL_NAME => music::view(arguments),
     NOTIFY_TOOL_NAME => notify::view(arguments),
+    PATCH_FILE_TOOL_NAME => patch_file::view(arguments, preview),
     PROJECT_CONTEXT_TOOL_NAME => project_context::view(arguments),
     READ_FILE_TOOL_NAME => read_file::view(arguments),
     READ_PDF_TOOL_NAME => read_pdf::view(arguments),
-    REMOVE_FILE_TOOL_NAME => remove_file::view(arguments),
     SCREENSHOT_TOOL_NAME => screenshot::view(arguments),
     SHELL_TOOL_NAME => shell::view(arguments),
     SKILL_TOOL_NAME => skill::view(arguments),
     SUBAGENT_TOOL_NAME => subagent::view(arguments),
     TODO_LIST_TOOL_NAME => todo_list::view(arguments),
     WEATHER_TOOL_NAME => weather::view(arguments),
-    WRITE_FILE_TOOL_NAME => write_file::view(arguments),
     _ => {
       return ToolCallView {
         icon: TOOL_CALL_ICON,

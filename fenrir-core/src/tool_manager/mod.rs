@@ -3,7 +3,6 @@ mod cache;
 mod control_keyboard;
 mod datetime;
 mod ddg;
-mod edit_file;
 mod find_file;
 mod find_text;
 mod git;
@@ -12,11 +11,11 @@ mod helpers;
 mod list_directories;
 mod music;
 mod notify;
+mod patch_file;
 mod preview;
 mod project_context;
 mod read_file;
 mod read_pdf;
-mod remove_file;
 mod screenshot;
 mod shell;
 mod skill;
@@ -24,7 +23,6 @@ mod subagent;
 mod todo_list;
 pub mod tool;
 mod weather;
-mod write_file;
 
 use std::time::Duration;
 
@@ -42,8 +40,6 @@ pub use crate::tool_manager::datetime::DATE_TIME_TOOL_NAME;
 use crate::tool_manager::datetime::DateTimeTool;
 pub use crate::tool_manager::ddg::DDG_TOOL_NAME;
 use crate::tool_manager::ddg::DdgTool;
-pub use crate::tool_manager::edit_file::EDIT_FILE_TOOL_NAME;
-use crate::tool_manager::edit_file::EditFileTool;
 pub use crate::tool_manager::find_file::FIND_FILE_TOOL_NAME;
 use crate::tool_manager::find_file::FindFileTool;
 pub use crate::tool_manager::find_text::FIND_TEXT_TOOL_NAME;
@@ -59,6 +55,8 @@ pub use crate::tool_manager::music::MUSIC_TOOL_NAME;
 use crate::tool_manager::music::MusicTool;
 pub use crate::tool_manager::notify::NOTIFY_TOOL_NAME;
 use crate::tool_manager::notify::NotifyTool;
+pub use crate::tool_manager::patch_file::PATCH_FILE_TOOL_NAME;
+use crate::tool_manager::patch_file::PatchFileTool;
 pub use crate::tool_manager::preview::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,
 };
@@ -68,8 +66,6 @@ pub use crate::tool_manager::read_file::READ_FILE_TOOL_NAME;
 use crate::tool_manager::read_file::ReadFileTool;
 pub use crate::tool_manager::read_pdf::READ_PDF_TOOL_NAME;
 use crate::tool_manager::read_pdf::ReadPdfTool;
-pub use crate::tool_manager::remove_file::REMOVE_FILE_TOOL_NAME;
-use crate::tool_manager::remove_file::RemoveFileTool;
 pub use crate::tool_manager::screenshot::SCREENSHOT_TOOL_NAME;
 use crate::tool_manager::screenshot::ScreenshotTool;
 use crate::tool_manager::shell::ShellTool;
@@ -87,8 +83,6 @@ use crate::tool_manager::tool::{
 };
 pub use crate::tool_manager::weather::WEATHER_TOOL_NAME;
 use crate::tool_manager::weather::WeatherTool;
-pub use crate::tool_manager::write_file::WRITE_FILE_TOOL_NAME;
-use crate::tool_manager::write_file::WriteFileTool;
 
 pub struct ToolManager {
   tools: Vec<Box<dyn Tool>>,
@@ -113,14 +107,8 @@ impl ToolManager {
     if config.permissions.read_pdf {
       tools.push(Box::new(ReadPdfTool));
     }
-    if config.permissions.write_file {
-      tools.push(Box::new(WriteFileTool));
-    }
-    if config.permissions.edit_file {
-      tools.push(Box::new(EditFileTool));
-    }
-    if config.permissions.remove_file {
-      tools.push(Box::new(RemoveFileTool));
+    if config.permissions.patch_file {
+      tools.push(Box::new(PatchFileTool));
     }
     if config.permissions.find_file {
       tools.push(Box::new(FindFileTool));
