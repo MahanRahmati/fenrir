@@ -79,6 +79,7 @@ async fn run_command(
       }
     }
   }
+  command.process_group(0);
   let mut child = command
     .stdin(if stdin.is_some() {
       Stdio::piped()
@@ -98,11 +99,15 @@ async fn run_command(
     });
   }
 
+  let pid = child.id();
   let wait = child.wait_with_output();
   let Some(output) = (match timeout {
     Some(limit) => time::timeout(limit, wait).await.ok(),
     None => Some(wait.await),
   }) else {
+    if let Some(pid) = pid {
+      kill_process_group(pid);
+    }
     return Ok(Output {
       stdout: String::new(),
       stderr: String::new(),
@@ -127,6 +132,16 @@ async fn run_command(
     exit_code,
     timed_out: false,
   });
+}
+
+fn kill_process_group(pid: u32) {
+  let group = format!("-{pid}");
+  let _ = std::process::Command::new("kill")
+    .args(["-s", "KILL", &group])
+    .stdin(Stdio::null())
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .status();
 }
 
 #[cfg(target_os = "macos")]
