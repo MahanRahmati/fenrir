@@ -6,6 +6,7 @@ use ratatui::layout::{Constraint, Layout, Rect};
 
 use crate::tui::input::Input;
 use crate::tui::queued_messages_list::QueueMessagesList;
+use crate::tui::statusline_height;
 
 pub struct Areas {
   pub messages: Rect,
@@ -31,9 +32,10 @@ pub fn layout(
   has_messages: bool,
   has_queued_messages: bool,
 ) -> Areas {
+  let status_height = statusline_height(area.width);
   let [body_area, status_bar] = area.layout(&Layout::vertical([
     Constraint::Min(1),
-    Constraint::Length(1),
+    Constraint::Length(status_height),
   ]));
   let content = if has_messages {
     session::layout(body_area, input, queued_messages, has_queued_messages)

@@ -161,30 +161,45 @@ impl StatusLine {
     return fit_left(spinner, body, truncation, budget);
   }
 
+  fn subagent_segment(&self) -> Option<Segment> {
+    if self.subagents == 0 {
+      return None;
+    }
+    let label = if self.subagents == 1 {
+      "1 Subagent".to_string()
+    } else {
+      format!("{} Subagents", self.subagents)
+    };
+    return Some(Segment::new(label, SUBAGENT_STYLE));
+  }
+
+  fn usage_segment(&self) -> Option<Segment> {
+    let usage = self
+      .usage
+      .and_then(|u| format_usage(u.prompt_tokens, self.context_window))?;
+    return Some(Segment::new(usage, USAGE_STYLE));
+  }
+
   fn right_segments(&self) -> Vec<Segment> {
     let mut segments = Vec::new();
-    if self.subagents > 0 {
-      let label = if self.subagents == 1 {
-        "1 Subagent".to_string()
-      } else {
-        format!("{} Subagents", self.subagents)
-      };
-      segments.push(Segment::new(label, SUBAGENT_STYLE));
+    if let Some(label) = self.subagent_segment() {
+      segments.push(label);
     }
-    if let Some(usage) = self
-      .usage
-      .and_then(|u| format_usage(u.prompt_tokens, self.context_window))
-    {
-      segments.push(Segment::new(usage, USAGE_STYLE));
+    if let Some(usage) = self.usage_segment() {
+      segments.push(usage);
     }
     return segments;
   }
 
   pub fn draw(&self, width: u16) -> Paragraph<'_> {
+    if crate::tui::is_narrow(width) {
+      return self.draw_narrow(width);
+    }
     let available = (width as usize).saturating_sub(PADDING * 2);
     let right = self.right_segments();
+    let right_overhead = segment_overhead(&right);
+    let left_budget = available.saturating_sub(right_overhead);
     let right_width = segments_width(&right);
-    let left_budget = available.saturating_sub(right_width.saturating_add(GAP));
     let left = self.left_segments(left_budget);
     let left_width = segments_width(&left);
     let spacer_width = available.saturating_sub(left_width + right_width);
@@ -195,6 +210,40 @@ impl StatusLine {
     push_segments(&mut spans, right);
     spans.push(Span::raw(" ".repeat(PADDING)));
     return Paragraph::new(Line::from(spans));
+  }
+
+  fn draw_narrow(&self, width: u16) -> Paragraph<'_> {
+    let available = (width as usize).saturating_sub(PADDING * 2);
+    let left = self.left_segments(available);
+    let left_width = segments_width(&left);
+    let mut top = vec![Span::raw(" ".repeat(PADDING))];
+    push_segments(&mut top, left);
+    top.push(Span::raw(" ".repeat(available.saturating_sub(left_width))));
+    top.push(Span::raw(" ".repeat(PADDING)));
+
+    let subagents = self.subagent_segment();
+    let subagent_width = subagents.as_ref().map(Segment::width).unwrap_or(0);
+    let usage_budget = if subagents.is_some() {
+      available.saturating_sub(subagent_width + GAP)
+    } else {
+      available
+    };
+    let usage = self
+      .usage_segment()
+      .map(|usage| usage.truncated(usage_budget, Truncation::End));
+    let usage_width = usage.as_ref().map(Segment::width).unwrap_or(0);
+    let mut bottom = vec![Span::raw(" ".repeat(PADDING))];
+    if let Some(subagents) = subagents {
+      push_segments(&mut bottom, vec![subagents]);
+    }
+    bottom.push(Span::raw(
+      " ".repeat(available.saturating_sub(subagent_width + usage_width)),
+    ));
+    if let Some(usage) = usage {
+      push_segments(&mut bottom, vec![usage]);
+    }
+    bottom.push(Span::raw(" ".repeat(PADDING)));
+    return Paragraph::new(vec![Line::from(top), Line::from(bottom)]);
   }
 }
 
@@ -230,4 +279,11 @@ fn push_segments(spans: &mut Vec<Span<'static>>, segments: Vec<Segment>) {
 fn segments_width(segments: &[Segment]) -> usize {
   let text: usize = segments.iter().map(Segment::width).sum();
   return text + segments.len().saturating_sub(1) * GAP;
+}
+
+fn segment_overhead(segments: &[Segment]) -> usize {
+  if segments.is_empty() {
+    return 0;
+  }
+  return segments_width(segments) + GAP;
 }

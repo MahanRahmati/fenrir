@@ -3,9 +3,9 @@ use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::tui::HORIZONTAL_PADDING;
 use crate::tui::button::Button;
 use crate::tui::popup::Popup;
+use crate::tui::{horizontal_padding, statusline_height};
 
 const BUTTON_HEIGHT: u16 = 3;
 const BUTTON_GAP: u16 = 4;
@@ -33,12 +33,14 @@ impl ConfirmPopup {
     }
 
     let area = frame.area();
-    let popup_width = area.width.saturating_sub(HORIZONTAL_PADDING * 2).max(1);
+    let padding = horizontal_padding(area.width);
+    let popup_width = area.width.saturating_sub(padding * 2).max(1);
     let message_width = popup_width.saturating_sub(4).max(1);
     let message_height = Paragraph::new(self.message.as_str())
       .wrap(Wrap { trim: true })
       .line_count(message_width) as u16;
-    let available_height = area.height.saturating_sub(1);
+    let available_height =
+      area.height.saturating_sub(statusline_height(area.width));
     let popup_height = message_height.saturating_add(8).min(available_height);
     let popup_x = area.x + area.width.saturating_sub(popup_width) / 2;
     let popup_y = area.y + available_height.saturating_sub(popup_height);

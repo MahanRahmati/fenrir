@@ -9,6 +9,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState};
 
 use crate::tui::input::Input;
+use crate::tui::is_narrow;
 use crate::tui::popup::Popup;
 use crate::tui::utils::truncation::{display_width, truncate_end};
 use fenrir_core::command::Command;
@@ -155,7 +156,19 @@ impl CompletionPopup {
       return;
     }
 
-    let height = (self.candidates.len().min(MAX_POPUP_HEIGHT) as u16)
+    let narrow = is_narrow(input_area.width);
+    let total_rows: usize = self
+      .candidates
+      .iter()
+      .map(|item| {
+        if narrow && item.detail.is_some() {
+          2
+        } else {
+          1
+        }
+      })
+      .sum();
+    let height = (total_rows.min(MAX_POPUP_HEIGHT) as u16)
       .saturating_add(4)
       .min(input_area.y);
     let popup_area = Rect::new(
@@ -177,10 +190,20 @@ impl CompletionPopup {
     {
       let label_width = self.detail_label_width();
       let max_width = list_area.width as usize;
+      let selected = self.selected_index;
       let items: Vec<ListItem> = self
         .candidates
         .iter()
-        .map(|item| self.build_list_item(item, label_width, max_width))
+        .enumerate()
+        .map(|(index, item)| {
+          self.build_list_item(
+            item,
+            label_width,
+            max_width,
+            narrow,
+            index == selected,
+          )
+        })
         .collect();
       let list = List::new(items)
         .highlight_style(Style::default().reversed().fg(Color::Reset));
@@ -215,8 +238,24 @@ impl CompletionPopup {
     item: &CompletionItem,
     label_width: usize,
     max_width: usize,
+    narrow: bool,
+    selected: bool,
   ) -> ListItem<'static> {
     let label = self.item_label(item);
+    if narrow {
+      let label_line = Line::from(Span::raw(truncate_end(&label, max_width)));
+      let Some(detail) = &item.detail else {
+        return ListItem::new(label_line);
+      };
+      let detail_style = if selected {
+        Style::default()
+      } else {
+        Style::default().fg(Color::DarkGray)
+      };
+      let detail_line =
+        Line::from(Span::styled(truncate_end(detail, max_width), detail_style));
+      return ListItem::new(vec![label_line, detail_line]);
+    }
     let label_display_width = display_width(&label);
     let Some(detail) = &item.detail else {
       return ListItem::new(Line::from(Span::raw(truncate_end(

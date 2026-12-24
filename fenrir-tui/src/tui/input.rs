@@ -291,14 +291,34 @@ impl Input {
     self.width = (box_width.saturating_sub(4) as usize).max(1);
   }
 
+  fn footer_lines(&self) -> Vec<String> {
+    let inner_width = self.width.saturating_add(2);
+    let persona = format!(" {}", self.persona_name);
+    if self.model_name.is_empty() {
+      return vec![persona];
+    }
+    let combined = format!("{persona} · {}", self.model_name);
+    if text_width(&combined) <= inner_width {
+      return vec![combined];
+    }
+    return vec![persona, format!(" {}", self.model_name)];
+  }
+
+  fn overhead(&self) -> u16 {
+    return 3 + self.footer_lines().len() as u16;
+  }
+
   pub fn desired_box_height(&self, max_height: u16) -> u16 {
+    let overhead = self.overhead();
     let wrapped = self.wrapped_line_count();
-    let visible = wrapped.min((MAX_INPUT_HEIGHT - 4) as usize);
-    (4 + visible as u16).min(max_height).max(4)
+    let visible =
+      wrapped.min(MAX_INPUT_HEIGHT.saturating_sub(overhead) as usize);
+    return (overhead + visible as u16).min(max_height).max(overhead);
   }
 
   pub fn update_scroll_for_height(&mut self, area_height: u16) {
-    self.update_scroll(area_height.saturating_sub(4) as usize);
+    let visible = area_height.saturating_sub(self.overhead()) as usize;
+    self.update_scroll(visible);
   }
 
   pub fn widget(
@@ -306,7 +326,7 @@ impl Input {
     area_height: u16,
     show_placeholder: bool,
   ) -> Container<'static> {
-    let visible = area_height.saturating_sub(4) as usize;
+    let visible = area_height.saturating_sub(self.overhead()) as usize;
     let wrapped = self.wrapped_lines();
     let start = self.scroll_offset;
     let end = (start + visible).min(wrapped.len());
@@ -332,11 +352,7 @@ impl Input {
         }
       })
       .collect();
-    let text = if self.model_name.is_empty() {
-      format!(" {}", self.persona_name)
-    } else {
-      format!(" {} · {}", self.persona_name, self.model_name)
-    };
+    let text = self.footer_lines().join("\n");
     let style = Style::default().fg(Color::Yellow).bold();
     let footer = Footer::new(text, Some(style));
     return Container::builder(lines)

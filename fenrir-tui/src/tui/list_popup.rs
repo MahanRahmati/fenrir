@@ -1,8 +1,10 @@
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
+use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::ListItem;
 
+use crate::tui::is_narrow;
 use crate::tui::popup_list::PopupList;
 use crate::tui::utils::truncation::{display_width, truncate_end};
 use fenrir_core::engine::protocol::PersonaInfo;
@@ -36,7 +38,7 @@ impl PopupItem for PersonaInfo {
   }
 
   fn popup_detail(&self) -> String {
-    return format!("- {}", self.description);
+    return self.description.clone();
   }
 
   fn popup_search(&self) -> String {
@@ -62,6 +64,8 @@ impl<T: PopupItem> ListPopup<T> {
   pub fn draw(&mut self, frame: &mut Frame, title: &str) {
     let items = &self.items;
     let current = self.current;
+    let narrow = is_narrow(frame.area().width);
+    let rows_per_item = if narrow { 2 } else { 1 };
     let item_width = items
       .iter()
       .enumerate()
@@ -75,24 +79,48 @@ impl<T: PopupItem> ListPopup<T> {
       })
       .max()
       .unwrap_or(0);
-    self
-      .list
-      .draw(frame, title, item_width, |popup_width, indices| {
+    self.list.draw(
+      frame,
+      title,
+      item_width,
+      rows_per_item,
+      |popup_width, indices, selected| {
         indices
           .iter()
-          .map(|&index| {
+          .enumerate()
+          .map(|(position, &index)| {
             let item = &items[index];
             let marker = if current == Some(index) { "●" } else { " " };
             let prefix = format!("{marker} ");
+            let prefix_width = display_width(&prefix);
             let detail = item.popup_detail();
+            if narrow {
+              let label_text = truncate_end(
+                &item.popup_label(),
+                popup_width.saturating_sub(prefix_width),
+              );
+              let label_line =
+                Line::from(Span::raw(format!("{prefix}{label_text}")));
+              let detail_text =
+                truncate_end(&detail, popup_width.saturating_sub(prefix_width));
+              let detail_style = if position == selected {
+                Style::default()
+              } else {
+                Style::default().fg(Color::DarkGray)
+              };
+              let detail_line = Line::from(Span::styled(
+                format!("{}{detail_text}", " ".repeat(prefix_width)),
+                detail_style,
+              ));
+              return ListItem::new(vec![label_line, detail_line]);
+            }
             let detail_width = Span::raw(detail.as_str()).width();
             let max_label_width = popup_width
               .saturating_sub(detail_width)
               .saturating_sub(DETAIL_GAP);
             let label_text = truncate_end(
               &item.popup_label(),
-              max_label_width
-                .saturating_sub(Span::raw(prefix.as_str()).width()),
+              max_label_width.saturating_sub(prefix_width),
             );
             let label = format!("{prefix}{label_text}");
             let label_width = Span::raw(label.as_str()).width();
@@ -106,7 +134,8 @@ impl<T: PopupItem> ListPopup<T> {
             ]));
           })
           .collect()
-      });
+      },
+    );
   }
 
   pub fn handle_input(&mut self, key: KeyCode) -> bool {

@@ -47,6 +47,25 @@ use fenrir_core::tool_manager::ToolPreview;
 
 const TOP_PADDING: u16 = 1;
 const HORIZONTAL_PADDING: u16 = 2;
+const NARROW_WIDTH: u16 = 48;
+
+pub fn is_narrow(width: u16) -> bool {
+  return width <= NARROW_WIDTH;
+}
+
+pub fn horizontal_padding(width: u16) -> u16 {
+  if is_narrow(width) {
+    return 1;
+  }
+  return HORIZONTAL_PADDING;
+}
+
+pub fn statusline_height(width: u16) -> u16 {
+  if is_narrow(width) {
+    return 2;
+  }
+  return 1;
+}
 
 pub struct Tui {
   input: Input,

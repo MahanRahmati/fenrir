@@ -4,10 +4,10 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use crate::tui::HORIZONTAL_PADDING;
 use crate::tui::input::Input;
 use crate::tui::popup;
 use crate::tui::view::ContentAreas;
+use crate::tui::{horizontal_padding, is_narrow};
 
 const ORIENTATION_HEIGHT: u16 = 7;
 const ORIENTATION_GAP: u16 = 1;
@@ -21,11 +21,17 @@ const LOGO_LINES: [&str; 5] = [
 ];
 
 pub fn layout(area: Rect, input: &mut Input) -> ContentAreas {
-  let min_width = logo_width() as u16 + 2;
-  let box_width = popup::constrained_width(area.width)
-    .saturating_sub(1)
-    .max(min_width)
-    .min(area.width);
+  let box_width = if is_narrow(area.width) {
+    area
+      .width
+      .saturating_sub(horizontal_padding(area.width) * 2)
+  } else {
+    let min_width = logo_width() as u16 + 2;
+    popup::constrained_width(area.width)
+      .saturating_sub(1)
+      .max(min_width)
+      .min(area.width)
+  };
   input.set_width(box_width);
   let box_height = input.desired_box_height(area.height.saturating_sub(2));
   let [_top, messages, queued_messages, _gap, input_area, _bottom] = area
@@ -60,8 +66,9 @@ fn logo_width() -> usize {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect) {
+  let padding = horizontal_padding(area.width);
   let area = area.inner(Margin {
-    horizontal: HORIZONTAL_PADDING,
+    horizontal: padding,
     vertical: 0,
   });
   let version = format!("v{}", env!("CARGO_PKG_VERSION"));

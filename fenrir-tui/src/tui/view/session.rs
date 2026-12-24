@@ -3,7 +3,7 @@ use ratatui::layout::{Constraint, Layout, Margin, Rect};
 use crate::tui::input::Input;
 use crate::tui::queued_messages_list::QueueMessagesList;
 use crate::tui::view::ContentAreas;
-use crate::tui::{HORIZONTAL_PADDING, TOP_PADDING};
+use crate::tui::{TOP_PADDING, horizontal_padding};
 
 pub fn layout(
   area: Rect,
@@ -11,7 +11,8 @@ pub fn layout(
   queued_messages: &QueueMessagesList,
   has_queued_messages: bool,
 ) -> ContentAreas {
-  let box_width = area.width.saturating_sub(HORIZONTAL_PADDING * 2);
+  let padding = horizontal_padding(area.width);
+  let box_width = area.width.saturating_sub(padding * 2);
   input.set_width(box_width);
   let box_height = input.desired_box_height(area.height.saturating_sub(4));
   let slot_height = box_height + TOP_PADDING;
@@ -28,7 +29,7 @@ pub fn layout(
   ]));
 
   let input_inner = input_area.inner(Margin {
-    horizontal: HORIZONTAL_PADDING,
+    horizontal: padding,
     vertical: 0,
   });
   let input_area = Rect::new(
@@ -39,7 +40,7 @@ pub fn layout(
   );
   let queued_messages = if has_queued_messages {
     let inner = queued.inner(Margin {
-      horizontal: HORIZONTAL_PADDING,
+      horizontal: padding,
       vertical: 0,
     });
     Rect::new(

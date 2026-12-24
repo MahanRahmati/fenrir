@@ -8,10 +8,10 @@ use ratatui::widgets::{
 };
 
 use crate::tui::icon::BORDER_VERTICAL;
-use crate::tui::popup::{Popup, constrained_height, expanded_width};
+use crate::tui::popup::{Popup, expanded_width};
 use crate::tui::popup_search::PopupSearch;
 
-const MAX_VISIBLE_ITEMS: u16 = 10;
+const MAX_VISIBLE_ROWS: usize = 10;
 
 pub struct PopupList {
   popup: Popup,
@@ -37,19 +37,21 @@ impl PopupList {
     frame: &mut Frame,
     title: &str,
     item_width: usize,
+    rows_per_item: u16,
     build_items: F,
   ) where
-    F: FnOnce(usize, &[usize]) -> Vec<ListItem<'static>>,
+    F: FnOnce(usize, &[usize], usize) -> Vec<ListItem<'static>>,
   {
     let matches = self.search.matches();
     let item_count = matches.len();
     let area = frame.area();
-    let has_scrollbar = item_count > MAX_VISIBLE_ITEMS as usize;
+    let total_rows = item_count * rows_per_item as usize;
+    let visible_rows = total_rows.clamp(1, MAX_VISIBLE_ROWS);
+    let has_scrollbar = total_rows > MAX_VISIBLE_ROWS;
     let scrollbar_width = u16::from(has_scrollbar) * 2;
     let popup_width =
       expanded_width(area.width, item_width + scrollbar_width as usize);
-    let popup_height =
-      constrained_height(item_count.max(1) as u16, MAX_VISIBLE_ITEMS) + 6;
+    let popup_height = visible_rows as u16 + 6;
     let popup_area = area.centered(
       Constraint::Length(popup_width),
       Constraint::Length(popup_height.min(area.height)),
@@ -73,13 +75,13 @@ impl PopupList {
       let content_width = list_area.width.saturating_sub(scrollbar_width);
       let content_area =
         Rect::new(list_area.x, list_area.y, content_width, list_area.height);
-      let items = build_items(content_width as usize, matches);
+      let items = build_items(content_width as usize, matches, self.selected);
       let list = List::new(items).highlight_style(Style::default().reversed());
       frame.render_stateful_widget(list, content_area, &mut self.list_state);
 
       if has_scrollbar {
-        let mut scrollbar_state =
-          ScrollbarState::new(item_count).position(self.selected);
+        let mut scrollbar_state = ScrollbarState::new(total_rows)
+          .position(self.selected.saturating_mul(rows_per_item as usize));
         frame.render_stateful_widget(
           Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(None)

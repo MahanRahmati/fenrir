@@ -1,5 +1,7 @@
 mod wrap;
 
+pub use wrap::wrap;
+
 use fenrir_core::markdown::{
   Alignment, Block, Inline, List, ListItem, Table, blocks,
 };

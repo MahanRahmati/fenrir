@@ -7,6 +7,7 @@ use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 use crate::tui::icon::{
   BORDER_HORIZONTAL, BORDER_LEFT_JUNCTION, BORDER_RIGHT_JUNCTION,
 };
+use crate::tui::is_narrow;
 use crate::tui::utils::truncation::display_width;
 
 const BORDER_STYLE: Style = Style::new().fg(Color::Yellow);
@@ -18,15 +19,14 @@ pub fn constrained_width(screen_width: u16) -> u16 {
 }
 
 pub fn expanded_width(screen_width: u16, content_width: usize) -> u16 {
+  if is_narrow(screen_width) {
+    return screen_width;
+  }
   let base_width = constrained_width(screen_width);
   let required_width = content_width
     .saturating_add(CHROME_WIDTH)
     .min(screen_width as usize);
   return (required_width as u16).max(base_width);
-}
-
-pub fn constrained_height(content_rows: u16, max_rows: u16) -> u16 {
-  return content_rows.min(max_rows);
 }
 
 pub struct Popup {

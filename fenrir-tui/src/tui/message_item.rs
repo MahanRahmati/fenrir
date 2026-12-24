@@ -4,10 +4,10 @@ use fenrir_core::tool_view::{
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 
-use crate::tui::HORIZONTAL_PADDING;
 use crate::tui::container::Container;
 use crate::tui::markdown;
-use crate::tui::utils::truncation::truncate_end;
+use crate::tui::utils::truncation::{display_width, truncate_end};
+use crate::tui::{horizontal_padding, is_narrow};
 use fenrir_core::tool_manager::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,
 };
@@ -33,17 +33,18 @@ pub enum Role {
 }
 
 impl Role {
-  fn horizontal_padding(&self) -> u16 {
+  fn horizontal_padding(&self, width: u16) -> u16 {
+    let padding = horizontal_padding(width);
     return match self {
       Role::User | Role::ToolCall | Role::ToolResult | Role::Compaction => {
-        HORIZONTAL_PADDING
+        padding
       }
       Role::Assistant
       | Role::Reasoning
       | Role::SubagentTask
       | Role::SubagentReport
       | Role::Duration
-      | Role::Error => HORIZONTAL_PADDING + TEXT_EXTRA_PADDING,
+      | Role::Error => padding + TEXT_EXTRA_PADDING,
     };
   }
 }
@@ -160,11 +161,11 @@ impl MessageItem {
       && self.tool_result.is_none();
   }
 
-  fn horizontal_padding(&self) -> u16 {
+  fn horizontal_padding(&self, width: u16) -> u16 {
     if self.role == Role::ToolCall {
-      return self.role.horizontal_padding() + TEXT_EXTRA_PADDING;
+      return self.role.horizontal_padding(width) + TEXT_EXTRA_PADDING;
     }
-    return self.role.horizontal_padding();
+    return self.role.horizontal_padding(width);
   }
 
   pub fn lines(&mut self, width: u16) -> &[Line<'static>] {
@@ -173,12 +174,9 @@ impl MessageItem {
       .as_ref()
       .is_some_and(|(cached_width, _)| *cached_width == width);
     if !is_cached {
-      let left_padding = if self.depth > 0 {
-        0
-      } else {
-        self.horizontal_padding()
-      };
-      let right_padding = self.horizontal_padding();
+      let padding = self.horizontal_padding(width);
+      let left_padding = if self.depth > 0 { 0 } else { padding };
+      let right_padding = padding;
       let guide_width = GUIDE_WIDTH.saturating_mul(self.depth);
       let inner_width = width
         .saturating_sub(left_padding)
@@ -190,7 +188,7 @@ impl MessageItem {
           self.markdown_lines(inner_width)
         }
         Role::Reasoning => self.reasoning_lines(inner_width),
-        Role::ToolCall => self.tool_call_lines(inner_width),
+        Role::ToolCall => self.tool_call_lines(inner_width, is_narrow(width)),
         Role::ToolResult => self.tool_result_lines(inner_width),
         Role::SubagentReport if self.error => {
           self.error_list_item().render_lines(inner_width)
@@ -294,7 +292,7 @@ impl MessageItem {
       .render_lines(width);
   }
 
-  fn tool_call_lines(&self, width: u16) -> Vec<Line<'static>> {
+  fn tool_call_lines(&self, width: u16, narrow: bool) -> Vec<Line<'static>> {
     let view = &self.tool_view;
     let (icon_style, label_style) = match &self.tool_result {
       None => (Style::default(), Style::default()),
@@ -312,12 +310,37 @@ impl MessageItem {
       _ => view.label.clone(),
     };
     let icon = format!("{} ", view.icon);
-    let mut spans = vec![Span::styled(icon, icon_style)];
-    spans.push(Span::styled(
-      truncate_end(&label, width.saturating_sub(2) as usize),
-      label_style,
-    ));
-    let mut lines: Vec<Line<'static>> = vec![Line::from(spans)];
+    let max_width = width.saturating_sub(display_width(&icon) as u16) as usize;
+    let mut lines: Vec<Line<'static>> =
+      if narrow && display_width(&label) > max_width {
+        match label.split_once(' ') {
+          Some((action, rest)) => {
+            let mut lines = vec![Line::from(vec![
+              Span::styled(icon, icon_style),
+              Span::styled(truncate_end(action, max_width), label_style),
+            ])];
+            let continuation_width = width.saturating_sub(2).max(1) as usize;
+            let wrapped = markdown::wrap(
+              vec![(rest.to_string(), label_style)],
+              continuation_width,
+            );
+            for mut line in wrapped {
+              line.spans.insert(0, Span::raw("  "));
+              lines.push(line);
+            }
+            lines
+          }
+          None => vec![Line::from(vec![
+            Span::styled(icon, icon_style),
+            Span::styled(truncate_end(&label, max_width), label_style),
+          ])],
+        }
+      } else {
+        vec![Line::from(vec![
+          Span::styled(icon, icon_style),
+          Span::styled(truncate_end(&label, max_width), label_style),
+        ])]
+      };
     for (index, group) in hunk_groups(&view.body).iter().enumerate() {
       if index > 0 {
         lines.push(Line::default());

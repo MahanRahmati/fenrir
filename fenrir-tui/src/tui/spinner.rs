@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-const STATES: [&str; 8] = ["⢎ ", "⠎⠁", "⠊⠑", "⠈⠱", " ⡱", "⢀⡰", "⢄⡠", "⢆⡀"];
+const STATES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const DURATION: Duration = Duration::from_millis(200);
 
 pub struct Spinner {

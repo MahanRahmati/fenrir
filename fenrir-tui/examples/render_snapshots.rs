@@ -63,7 +63,7 @@ async fn main() {
   ];
 
   for (name, build) in scenarios {
-    for (width, height) in [(120, 40), (80, 24)] {
+    for (width, height) in [(120, 40), (80, 24), (40, 40), (40, 24)] {
       let mut scenario = build();
       let mut terminal = Terminal::new(TestBackend::new(width, height))
         .expect("test terminal should be created");

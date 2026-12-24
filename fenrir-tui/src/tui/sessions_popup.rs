@@ -15,9 +15,11 @@ use ratatui::widgets::{
 use uuid::Uuid;
 
 use crate::tui::icon::{BORDER_VERTICAL, STATUS_ICON};
+use crate::tui::is_narrow;
 use crate::tui::popup::Popup;
 use crate::tui::popup_search::PopupSearch;
 use crate::tui::spinner::Spinner;
+use crate::tui::statusline_height;
 use crate::tui::utils::truncation::{display_width, truncate_end};
 use fenrir_core::engine::protocol::{SessionStatus, SessionSummary};
 use fenrir_core::utils::datetime::{
@@ -39,6 +41,7 @@ pub struct SessionsPopup {
   spinner: Spinner,
   popup_area: Rect,
   list_area: Rect,
+  rows_per_item: usize,
 }
 
 impl SessionsPopup {
@@ -55,6 +58,7 @@ impl SessionsPopup {
       spinner: Spinner::new(),
       popup_area: Rect::default(),
       list_area: Rect::default(),
+      rows_per_item: 1,
     };
   }
 
@@ -240,8 +244,9 @@ impl SessionsPopup {
       MouseEventKind::Down(MouseButton::Left)
         if self.list_area.contains(position) =>
       {
-        let row = self.list_state.offset()
-          + mouse.row.saturating_sub(self.list_area.y) as usize;
+        let row_offset = mouse.row.saturating_sub(self.list_area.y) as usize
+          / self.rows_per_item.max(1);
+        let row = self.list_state.offset() + row_offset;
         let Some(index) = self.search.matches().get(row) else {
           return;
         };
@@ -257,7 +262,8 @@ impl SessionsPopup {
     let area = frame.area();
     let item_count = self.search.matches().len();
     let popup_width = WIDTH.min(area.width);
-    let popup_height = area.height.saturating_sub(1);
+    let popup_height =
+      area.height.saturating_sub(statusline_height(area.width));
     let popup_area = Rect::new(area.x, area.y, popup_width, popup_height);
     let query = self.search.query();
     let Some(list_area) =
@@ -268,6 +274,9 @@ impl SessionsPopup {
       return;
     };
     self.popup_area = popup_area;
+    let narrow = is_narrow(area.width);
+    let rows_per_item = if narrow { 2 } else { 1 };
+    self.rows_per_item = rows_per_item;
     if item_count == 0 {
       self.list_area = list_area;
       self.list_state.select(None);
@@ -279,7 +288,8 @@ impl SessionsPopup {
       return;
     }
 
-    let has_scrollbar = item_count > list_area.height as usize;
+    let total_rows = item_count * rows_per_item;
+    let has_scrollbar = total_rows > list_area.height as usize;
     let scrollbar_width = u16::from(has_scrollbar) * 2;
     let content_width = list_area.width.saturating_sub(scrollbar_width);
     let content_area =
@@ -288,6 +298,9 @@ impl SessionsPopup {
     let width = content_width as usize;
     let current = self.current;
     let working_icon = self.spinner.frame().to_string();
+    let status_width = display_width(&working_icon);
+    let prefix_width = status_width.saturating_add(1);
+    let status_padding = " ".repeat(prefix_width);
     let now = self.now;
     let selected = self.selected;
     let matches = self.search.matches().to_vec();
@@ -320,7 +333,9 @@ impl SessionsPopup {
         } else {
           indicator_style
         };
-        let prefix_width = display_width(indicator).saturating_add(1);
+        let indicator_width = display_width(indicator);
+        let indicator_padding =
+          " ".repeat(prefix_width.saturating_sub(indicator_width));
         let formatted = match now {
           Some(now) => {
             format_compact_timestamp_at(session.last_interaction, now)
@@ -328,6 +343,26 @@ impl SessionsPopup {
           None => format_compact_timestamp(session.last_interaction),
         };
         let timestamp_width = display_width(&formatted);
+        let timestamp_style = if is_selected {
+          Style::default()
+        } else {
+          Style::default().fg(Color::DarkGray)
+        };
+        if narrow {
+          let title = truncate_end(
+            session.title.as_deref().unwrap_or("Untitled Session"),
+            width.saturating_sub(prefix_width),
+          );
+          let timestamp = format!("{status_padding}{formatted}");
+          return ListItem::new(vec![
+            Line::from(vec![
+              Span::styled(indicator, indicator_style),
+              Span::raw(indicator_padding),
+              Span::styled(title, title_style),
+            ]),
+            Line::from(Span::styled(timestamp, timestamp_style)),
+          ]);
+        }
         let title_width = width
           .saturating_sub(prefix_width)
           .saturating_sub(DETAIL_GAP)
@@ -340,14 +375,9 @@ impl SessionsPopup {
           .saturating_sub(prefix_width)
           .saturating_sub(display_width(&title))
           .saturating_sub(timestamp_width);
-        let timestamp_style = if is_selected {
-          Style::default()
-        } else {
-          Style::default().fg(Color::DarkGray)
-        };
         return ListItem::new(Line::from(vec![
           Span::styled(indicator, indicator_style),
-          Span::raw(" "),
+          Span::raw(indicator_padding),
           Span::styled(title, title_style),
           Span::raw(" ".repeat(spacer)),
           Span::styled(formatted, timestamp_style),
@@ -359,8 +389,8 @@ impl SessionsPopup {
     frame.render_stateful_widget(list, content_area, &mut self.list_state);
 
     if has_scrollbar {
-      let mut scrollbar_state =
-        ScrollbarState::new(item_count).position(self.selected);
+      let mut scrollbar_state = ScrollbarState::new(total_rows)
+        .position(self.selected.saturating_mul(rows_per_item));
       frame.render_stateful_widget(
         Scrollbar::new(ScrollbarOrientation::VerticalRight)
           .begin_symbol(None)
@@ -486,6 +516,6 @@ impl SessionsPopup {
   }
 
   fn page_size(&self) -> usize {
-    return (self.list_area.height as usize).max(1);
+    return (self.list_area.height as usize / self.rows_per_item.max(1)).max(1);
   }
 }

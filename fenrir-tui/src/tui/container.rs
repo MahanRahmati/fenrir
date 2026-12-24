@@ -129,12 +129,16 @@ impl<'a> Container<'a> {
       Some(footer) => footer,
       None => return Vec::new(),
     };
-    let text = truncate_end(&footer.footer, width as usize);
-    let line = match footer.style {
-      Some(style) => Line::from(Span::styled(text, style)),
-      None => Line::from(text),
-    };
-    return vec![self.separator(width), line];
+    let mut lines = vec![self.separator(width)];
+    for text in footer.footer.split('\n') {
+      let text = truncate_end(text, width as usize);
+      let line = match footer.style {
+        Some(style) => Line::from(Span::styled(text, style)),
+        None => Line::from(text),
+      };
+      lines.push(line);
+    }
+    return lines;
   }
 
   fn content_width(&self, width: u16) -> u16 {
