@@ -290,20 +290,112 @@ impl Config {
       "Configuration file '{}' is invalid",
       config_path.display()
     ))?;
-    if let Some(name) = config.general.default_persona.as_deref() {
+    config.validate()?;
+    return Ok(config);
+  }
+
+  pub fn validate(&self) -> Result<()> {
+    if let Some(name) = self.general.default_persona.as_deref() {
       PersonaManager::find(name)
         .context(format!("Unknown default persona '{name}'"))?;
     }
-    if !(config.compaction.ratio > 0.0 && config.compaction.ratio <= 1.0) {
+    for (name, value) in [
+      ("general.model", self.general.model.as_deref()),
+      ("general.small_model", self.general.small_model.as_deref()),
+      ("general.large_model", self.general.large_model.as_deref()),
+    ] {
+      if let Some(value) = value
+        && value.trim().is_empty()
+      {
+        bail!("{name} must not be empty");
+      }
+    }
+    if self.general.tool_timeout_seconds == 0 {
+      bail!("general.tool_timeout_seconds must be greater than 0");
+    }
+    if self.hooks.hook_timeout_seconds == 0 {
+      bail!("hooks.hook_timeout_seconds must be greater than 0");
+    }
+    if self.compaction.threshold == Some(0) {
+      bail!("compaction.threshold must be greater than 0");
+    }
+    if !(self.compaction.ratio > 0.0 && self.compaction.ratio <= 1.0) {
       bail!("compaction.ratio must be greater than 0 and at most 1");
     }
-    if config.shell.timeout_seconds == 0 {
+    if self.compaction.tool_result_max_chars == 0 {
+      bail!("compaction.tool_result_max_chars must be greater than 0");
+    }
+    if self.subagent.max_iterations == 0 {
+      bail!("subagent.max_iterations must be greater than 0");
+    }
+    if self.network.connect_timeout_seconds == 0 {
+      bail!("network.connect_timeout_seconds must be greater than 0");
+    }
+    if self.network.request_timeout_seconds == 0 {
+      bail!("network.request_timeout_seconds must be greater than 0");
+    }
+    if self.network.retry_base_delay_seconds
+      > self.network.retry_max_delay_seconds
+    {
+      bail!(
+        "network.retry_base_delay_seconds must not exceed network.retry_max_delay_seconds"
+      );
+    }
+    if self.server.host.trim().is_empty() {
+      bail!("server.host must not be empty");
+    }
+    if self.shell.timeout_seconds == 0 {
       bail!("shell.timeout_seconds must be greater than 0");
     }
-    if config.shell.output_max_bytes == 0 {
+    if self.shell.output_max_bytes == 0 {
       bail!("shell.output_max_bytes must be greater than 0");
     }
-    return Ok(config);
+    if let Some(provider) = &self.providers.openai_compatible
+      && provider.name.trim().is_empty()
+    {
+      bail!("providers.openai_compatible.name must not be empty");
+    }
+    for (path, models) in [
+      (
+        "providers.openai_compatible.models",
+        self
+          .providers
+          .openai_compatible
+          .as_ref()
+          .map(|provider| provider.models.as_slice()),
+      ),
+      (
+        "providers.open_router.models",
+        self
+          .providers
+          .open_router
+          .as_ref()
+          .map(|provider| provider.models.as_slice()),
+      ),
+      (
+        "providers.opencode.models",
+        self
+          .providers
+          .opencode
+          .as_ref()
+          .map(|provider| provider.models.as_slice()),
+      ),
+      (
+        "providers.zai.models",
+        self
+          .providers
+          .zai
+          .as_ref()
+          .map(|provider| provider.models.as_slice()),
+      ),
+    ] {
+      if let Some(models) = models
+        && models.iter().any(|model| model.name.trim().is_empty())
+      {
+        bail!("{path} model names must not be empty");
+      }
+    }
+    return Ok(());
   }
 
   pub(crate) async fn save_to_path(
