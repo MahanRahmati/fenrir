@@ -641,6 +641,8 @@ impl Adapter {
     if let Some(model) = &session.model {
       self.tui.set_model(&model.label());
     }
+    self.tui.set_processing(false);
+    self.tui.reset_subagents();
     self.tui.sync_session(&session.summary);
     self.tui.update_messages(Some(&session.messages));
     self.refresh_queue_display();
