@@ -480,7 +480,7 @@ async fn build_content_parts(
         };
         parts.push(ContentPart::Text {
           text: format!(
-            "@{path} ({} pages, {}). Pages are not attached — use the read_pdf tool with the path (without the @ symbol) and a 1-based page number to view any page as an image.",
+            "@{path} ({} pages, {}). Pages are not attached — use the read_file tool with the path (without the @ symbol) and a 1-based page number to view any page as an image.",
             info.pages, info.file_size
           ),
         });

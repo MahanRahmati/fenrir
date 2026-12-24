@@ -12,7 +12,6 @@ mod notify;
 mod patch_file;
 mod project_context;
 mod read_file;
-mod read_pdf;
 mod screenshot;
 mod shell;
 mod skill;
@@ -25,9 +24,9 @@ use crate::tool_manager::{
   DDG_TOOL_NAME, FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME, GIT_TOOL_NAME,
   GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME, MUSIC_TOOL_NAME,
   NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PROJECT_CONTEXT_TOOL_NAME,
-  READ_FILE_TOOL_NAME, READ_PDF_TOOL_NAME, SCREENSHOT_TOOL_NAME,
-  SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
-  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME,
+  READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME, SHELL_TOOL_NAME, SKILL_TOOL_NAME,
+  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME, ToolPreview, ToolPreviewLine,
+  WEATHER_TOOL_NAME,
 };
 
 pub const TOOL_CALL_ICON: &str = "●";
@@ -71,7 +70,6 @@ pub fn tool_call_view(
     PATCH_FILE_TOOL_NAME => patch_file::view(arguments, preview),
     PROJECT_CONTEXT_TOOL_NAME => project_context::view(arguments),
     READ_FILE_TOOL_NAME => read_file::view(arguments),
-    READ_PDF_TOOL_NAME => read_pdf::view(arguments),
     SCREENSHOT_TOOL_NAME => screenshot::view(arguments),
     SHELL_TOOL_NAME => shell::view(arguments),
     SKILL_TOOL_NAME => skill::view(arguments),
@@ -111,7 +109,7 @@ pub fn tool_result_label(
     FIND_FILE_TOOL_NAME => find_file::result_label(view, result),
     FIND_TEXT_TOOL_NAME => find_text::result_label(view, result),
     LIST_DIRECTORIES_TOOL_NAME => list_directories::result_label(view, result),
-    READ_PDF_TOOL_NAME => read_pdf::result_label(view, result),
+    READ_FILE_TOOL_NAME => read_file::result_label(view, result),
     SCREENSHOT_TOOL_NAME => screenshot::result_label(view, result),
     WEATHER_TOOL_NAME => weather::result_label(view, result),
     _ => None,

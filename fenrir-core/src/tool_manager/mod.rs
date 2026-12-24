@@ -15,7 +15,6 @@ mod patch_file;
 mod preview;
 mod project_context;
 mod read_file;
-mod read_pdf;
 mod screenshot;
 mod shell;
 mod skill;
@@ -64,8 +63,6 @@ pub use crate::tool_manager::project_context::PROJECT_CONTEXT_TOOL_NAME;
 use crate::tool_manager::project_context::ProjectContextTool;
 pub use crate::tool_manager::read_file::READ_FILE_TOOL_NAME;
 use crate::tool_manager::read_file::ReadFileTool;
-pub use crate::tool_manager::read_pdf::READ_PDF_TOOL_NAME;
-use crate::tool_manager::read_pdf::ReadPdfTool;
 pub use crate::tool_manager::screenshot::SCREENSHOT_TOOL_NAME;
 use crate::tool_manager::screenshot::ScreenshotTool;
 use crate::tool_manager::shell::ShellTool;
@@ -103,9 +100,6 @@ impl ToolManager {
     }
     if config.permissions.read_file {
       tools.push(Box::new(ReadFileTool::new()));
-    }
-    if config.permissions.read_pdf {
-      tools.push(Box::new(ReadPdfTool));
     }
     if config.permissions.patch_file {
       tools.push(Box::new(PatchFileTool));

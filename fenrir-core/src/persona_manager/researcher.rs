@@ -16,7 +16,6 @@ pub const RESEARCHER_PERSONA: Persona = Persona::new(
   ToolAccess::Only(&[
     "date_time",
     "read_file",
-    "read_pdf",
     "find_file",
     "list_directories",
     "notify",

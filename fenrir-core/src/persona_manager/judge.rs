@@ -18,7 +18,6 @@ pub const JUDGE_PERSONA: Persona = Persona::new(
     "find_file",
     "find_text",
     "list_directories",
-    "read_pdf",
     "project_context",
     "git",
   ]),
