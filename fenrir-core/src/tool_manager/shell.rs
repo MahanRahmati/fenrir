@@ -9,8 +9,23 @@ use crate::utils::process;
 
 pub const SHELL_TOOL_NAME: &str = "shell";
 
-const SHELL_ENV_VARS: &[&str] =
-  &["PATH", "HOME", "USER", "TERM", "LANG", "TMPDIR"];
+const SHELL_ENV_VARS: &[&str] = &[
+  "PATH",
+  "HOME",
+  "USER",
+  "TERM",
+  "LANG",
+  "TMPDIR",
+  "XDG_CONFIG_HOME",
+  "XDG_CACHE_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+  "CARGO_HOME",
+  "RUSTUP_HOME",
+  "GOPATH",
+  "GOMODCACHE",
+  "NPM_CONFIG_USERCONFIG",
+];
 
 pub struct ShellTool;
 
