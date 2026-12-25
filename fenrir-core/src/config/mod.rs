@@ -158,6 +158,16 @@ pub struct HooksConfig {
   pub hook_timeout_seconds: u64,
   pub rust: bool,
   pub go: bool,
+  pub css: bool,
+  pub html: bool,
+  pub js: bool,
+  pub json: bool,
+  pub jsonc: bool,
+  pub lua: bool,
+  pub markdown: bool,
+  pub templ: bool,
+  pub toml: bool,
+  pub yaml: bool,
 }
 
 impl Default for HooksConfig {
@@ -166,6 +176,16 @@ impl Default for HooksConfig {
       hook_timeout_seconds: 60,
       rust: true,
       go: true,
+      css: true,
+      html: true,
+      js: true,
+      json: true,
+      jsonc: true,
+      lua: true,
+      markdown: true,
+      templ: true,
+      toml: true,
+      yaml: true,
     };
   }
 }

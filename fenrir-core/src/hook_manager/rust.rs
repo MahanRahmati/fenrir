@@ -1,11 +1,5 @@
-use std::path::Path;
-use std::time::Duration;
-
-use crate::files::operations;
-use crate::hook_manager::helpers::{self, tool_path};
+use crate::hook_manager::helpers::{self, patched_file};
 use crate::hook_manager::hook::{HookContext, PostToolHook, ToolResultContext};
-use crate::tool_manager::PATCH_FILE_TOOL_NAME;
-use crate::utils::path::is_path_within;
 
 pub struct RustHook;
 
@@ -22,45 +16,15 @@ impl PostToolHook for RustHook {
     context: &HookContext<'_>,
     tool_result: &ToolResultContext<'_>,
   ) -> String {
-    if *tool_result.error {
-      return String::new();
-    }
-
-    if tool_result.name != PATCH_FILE_TOOL_NAME {
-      return String::new();
-    }
-
-    let Some(path) = tool_path(tool_result.arguments) else {
+    let Some(file) = patched_file(context, tool_result, &["rs"]) else {
       return String::new();
     };
 
-    if Path::new(&path).extension().and_then(|e| e.to_str()) != Some("rs") {
+    if !helpers::file_exists_in(&file.cwd, "Cargo.toml").await {
       return String::new();
     }
 
-    let cwd = Path::new(context.cwd);
-    let cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
-
-    if !is_path_within(&path, &cwd) {
-      return String::new();
-    }
-
-    if !operations::file_exists("Cargo.toml").await {
-      return String::new();
-    }
-
-    let timeout =
-      Duration::from_secs(context.config.hooks.hook_timeout_seconds);
-
-    for &args in STEPS {
-      let failure =
-        helpers::run_command(self.name(), "cargo", args, timeout).await;
-
-      if !failure.is_empty() {
-        return failure;
-      }
-    }
-
-    return String::new();
+    return helpers::run_steps(self.name(), "cargo", STEPS, context, &file.cwd)
+      .await;
   }
 }
