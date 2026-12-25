@@ -3,6 +3,7 @@ mod continuation;
 mod default;
 mod judge;
 mod persona;
+mod plan;
 mod prediction;
 mod researcher;
 mod reviewer;
@@ -16,6 +17,7 @@ pub use crate::persona_manager::continuation::CONTINUATION_PERSONA;
 pub use crate::persona_manager::default::DEFAULT_PERSONA;
 pub use crate::persona_manager::judge::JUDGE_PERSONA;
 pub use crate::persona_manager::persona::{Persona, ToolAccess};
+pub use crate::persona_manager::plan::PLAN_PERSONA;
 pub use crate::persona_manager::prediction::PREDICTION_PERSONA;
 use crate::persona_manager::researcher::RESEARCHER_PERSONA;
 pub use crate::persona_manager::reviewer::REVIEWER_PERSONA;
@@ -39,6 +41,7 @@ impl PersonaManager {
   pub fn list() -> Vec<Persona> {
     return [
       DEFAULT_PERSONA,
+      PLAN_PERSONA,
       RESEARCHER_PERSONA,
       REVIEWER_PERSONA,
       TITLES_PERSONA,

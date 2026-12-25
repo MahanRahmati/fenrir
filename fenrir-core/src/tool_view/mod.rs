@@ -10,6 +10,7 @@ mod list_directories;
 mod music;
 mod notify;
 mod patch_file;
+mod plan;
 mod project_context;
 mod read_file;
 mod screenshot;
@@ -23,10 +24,10 @@ use crate::tool_manager::{
   BROWSER_TOOL_NAME, CONTROL_KEYBOARD_TOOL_NAME, DATE_TIME_TOOL_NAME,
   DDG_TOOL_NAME, FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME, GIT_TOOL_NAME,
   GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME, MUSIC_TOOL_NAME,
-  NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PROJECT_CONTEXT_TOOL_NAME,
-  READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME, SHELL_TOOL_NAME, SKILL_TOOL_NAME,
-  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME, ToolPreview, ToolPreviewLine,
-  WEATHER_TOOL_NAME,
+  NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME,
+  PROJECT_CONTEXT_TOOL_NAME, READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME,
+  SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
+  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME,
 };
 
 pub const TOOL_CALL_ICON: &str = "●";
@@ -68,6 +69,7 @@ pub fn tool_call_view(
     MUSIC_TOOL_NAME => music::view(arguments),
     NOTIFY_TOOL_NAME => notify::view(arguments),
     PATCH_FILE_TOOL_NAME => patch_file::view(arguments, preview),
+    PLAN_TOOL_NAME => plan::view(arguments),
     PROJECT_CONTEXT_TOOL_NAME => project_context::view(arguments),
     READ_FILE_TOOL_NAME => read_file::view(arguments),
     SCREENSHOT_TOOL_NAME => screenshot::view(arguments),

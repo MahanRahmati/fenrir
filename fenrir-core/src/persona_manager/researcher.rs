@@ -22,6 +22,7 @@ pub const RESEARCHER_PERSONA: Persona = Persona::new(
     "browser",
     "weather",
     "subagent",
+    "plan",
   ]),
   true,
 );

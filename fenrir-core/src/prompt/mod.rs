@@ -30,7 +30,7 @@ use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
 use crate::tool_manager::tool::ToolSpec;
 use crate::tool_manager::{
-  GOAL_CHECK_TOOL_NAME, PATCH_FILE_TOOL_NAME, SHELL_TOOL_NAME,
+  GOAL_CHECK_TOOL_NAME, PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME, SHELL_TOOL_NAME,
   SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
 };
 use crate::utils::datetime::get_current_datetime;
@@ -38,6 +38,7 @@ use crate::vlog;
 
 const TOOLS: &str = "Use tools when appropriate.";
 const EDIT: &str = "Before editing a file, read it first. Use `patch_file` with one exact hunk for one file. Copy context lines exactly and include enough lines for a unique match.";
+const PLAN: &str = "Before you gather data or implement changes, call `plan` with the task and follow the plan it returns.";
 const GOAL: &str = "When a task needs more than one trivial step, call `subagent` before you read, list, search, inspect project context, or edit. Delegate when the task spans multiple files or areas, needs exploration or research, takes several steps or changes, or would produce more output than fits in the conversation. Do trivial work yourself: one lookup, one known file, or a one-line answer. Start a todo list first if the task has several steps. Split independent work across subagents. When a subagent returns, call `goal_check` with the goal before you report. If the judge lists gaps, add them to the goal and call `subagent` again. Report to the user only after the judge confirms the goal is achieved.";
 const TODO_LIST: &str = "For complex multi-step work, maintain a todo list with `todo_list`: keep exactly one item in_progress at a time, mark items completed as you go, and update the list after each step.";
 const SHELL: &str = "Use shell for commands that existing tools do not cover and prefer dedicated tools over shell commands as much as possible.";
@@ -439,6 +440,13 @@ impl Prompt {
     }
     if can_patch {
       guidelines.push(VERIFY);
+    }
+    if !is_subagent
+      && config.subagent.enabled
+      && config.permissions.plan
+      && persona.allowed_tools().allows(PLAN_TOOL_NAME)
+    {
+      guidelines.push(PLAN);
     }
     if !is_subagent
       && config.subagent.enabled

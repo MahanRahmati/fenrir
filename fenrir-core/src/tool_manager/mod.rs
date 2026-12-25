@@ -12,6 +12,7 @@ mod list_directories;
 mod music;
 mod notify;
 mod patch_file;
+mod plan;
 mod preview;
 mod project_context;
 mod read_file;
@@ -56,6 +57,8 @@ pub use crate::tool_manager::notify::NOTIFY_TOOL_NAME;
 use crate::tool_manager::notify::NotifyTool;
 pub use crate::tool_manager::patch_file::PATCH_FILE_TOOL_NAME;
 use crate::tool_manager::patch_file::PatchFileTool;
+pub use crate::tool_manager::plan::PLAN_TOOL_NAME;
+use crate::tool_manager::plan::PlanTool;
 pub use crate::tool_manager::preview::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,
 };
@@ -149,6 +152,9 @@ impl ToolManager {
     if config.permissions.shell {
       tools.push(Box::new(ShellTool));
     }
+    if !is_subagent && config.subagent.enabled && config.permissions.plan {
+      tools.push(Box::new(PlanTool));
+    }
     if !is_subagent && config.subagent.enabled {
       tools.push(Box::new(SubagentTool));
     }
@@ -196,6 +202,7 @@ impl ToolManager {
       if tool.name() == name {
         return match name {
           SUBAGENT_TOOL_NAME => tool.execute(params, context).await,
+          PLAN_TOOL_NAME => tool.execute(params, context).await,
           GOAL_CHECK_TOOL_NAME => tool.execute(params, context).await,
           SHELL_TOOL_NAME => {
             execute_with_timeout(
@@ -256,5 +263,7 @@ async fn execute_with_timeout(
 }
 
 pub fn runs_subagent(name: &str) -> bool {
-  return name == SUBAGENT_TOOL_NAME || name == GOAL_CHECK_TOOL_NAME;
+  return name == SUBAGENT_TOOL_NAME
+    || name == GOAL_CHECK_TOOL_NAME
+    || name == PLAN_TOOL_NAME;
 }
