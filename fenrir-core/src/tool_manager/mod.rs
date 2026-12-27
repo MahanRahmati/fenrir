@@ -23,6 +23,7 @@ mod subagent;
 mod todo_list;
 pub mod tool;
 mod weather;
+mod web_fetch;
 
 use std::time::Duration;
 
@@ -83,6 +84,8 @@ use crate::tool_manager::tool::{
 };
 pub use crate::tool_manager::weather::WEATHER_TOOL_NAME;
 use crate::tool_manager::weather::WeatherTool;
+pub use crate::tool_manager::web_fetch::WEB_FETCH_TOOL_NAME;
+use crate::tool_manager::web_fetch::WebFetchTool;
 
 pub struct ToolManager {
   tools: Vec<Box<dyn Tool>>,
@@ -136,6 +139,9 @@ impl ToolManager {
     }
     if config.permissions.ddg {
       tools.push(Box::new(DdgTool::new()));
+    }
+    if config.permissions.web_fetch {
+      tools.push(Box::new(WebFetchTool));
     }
     if config.permissions.todo_list {
       tools.push(Box::new(TodoListTool));

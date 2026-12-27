@@ -19,6 +19,7 @@ mod skill;
 mod subagent;
 mod todo_list;
 mod weather;
+mod web_fetch;
 
 use crate::tool_manager::{
   BROWSER_TOOL_NAME, CONTROL_KEYBOARD_TOOL_NAME, DATE_TIME_TOOL_NAME,
@@ -27,7 +28,7 @@ use crate::tool_manager::{
   NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME,
   PROJECT_CONTEXT_TOOL_NAME, READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME,
   SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
-  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME,
+  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME, WEB_FETCH_TOOL_NAME,
 };
 
 pub const TOOL_CALL_ICON: &str = "●";
@@ -78,6 +79,7 @@ pub fn tool_call_view(
     SUBAGENT_TOOL_NAME => subagent::view(arguments),
     TODO_LIST_TOOL_NAME => todo_list::view(arguments),
     WEATHER_TOOL_NAME => weather::view(arguments),
+    WEB_FETCH_TOOL_NAME => web_fetch::view(arguments),
     _ => {
       return ToolCallView {
         icon: TOOL_CALL_ICON,
