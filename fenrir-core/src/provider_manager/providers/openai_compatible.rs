@@ -6,7 +6,7 @@ use futures::{StreamExt, future};
 use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
-  ChatResponse, ChatStream, Model, Provider,
+  Capability, ChatResponse, ChatStream, Model, Provider,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ModelsResponse, build_headers,
@@ -39,6 +39,7 @@ impl OpenAICompatibleProvider {
         provider: name.clone(),
         name: m.name,
         alias: m.alias,
+        image_generation: m.image_generation,
       })
       .collect();
     let client = HttpClient::new(url, timeouts);
@@ -74,8 +75,24 @@ impl Provider for OpenAICompatibleProvider {
     return &self.name;
   }
 
-  fn list_models(&self) -> Vec<Model> {
-    return self.models.clone();
+  fn capabilities(&self) -> Vec<Capability> {
+    let mut capabilities = vec![Capability::Chat];
+    if self.models.iter().any(|model| model.image_generation) {
+      capabilities.push(Capability::ImageGeneration);
+    }
+    return capabilities;
+  }
+
+  fn list_models(&self, capability: Capability) -> Vec<Model> {
+    return self
+      .models
+      .iter()
+      .filter(|model| match capability {
+        Capability::Chat => true,
+        Capability::ImageGeneration => model.image_generation,
+      })
+      .cloned()
+      .collect();
   }
 
   async fn context_window(&self, model: &str) -> Result<Option<u64>> {

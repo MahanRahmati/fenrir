@@ -13,6 +13,8 @@ pub struct Model {
   pub provider: String,
   pub name: String,
   pub alias: Option<String>,
+  #[serde(default)]
+  pub image_generation: bool,
 }
 
 impl Model {
@@ -22,6 +24,12 @@ impl Model {
       _ => self.name.clone(),
     };
   }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Capability {
+  Chat,
+  ImageGeneration,
 }
 
 pub struct ToolCall {
@@ -62,7 +70,8 @@ pub type ChatStream =
 #[async_trait::async_trait]
 pub trait Provider: Send + Sync {
   fn name(&self) -> &str;
-  fn list_models(&self) -> Vec<Model>;
+  fn capabilities(&self) -> Vec<Capability>;
+  fn list_models(&self, capability: Capability) -> Vec<Model>;
   async fn context_window(&self, model: &str) -> Result<Option<u64>>;
   async fn chat(
     &self,

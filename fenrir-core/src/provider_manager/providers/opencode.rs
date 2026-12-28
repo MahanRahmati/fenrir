@@ -6,7 +6,7 @@ use futures::{StreamExt, future};
 use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
-  ChatResponse, ChatStream, Model, Provider,
+  Capability, ChatResponse, ChatStream, Model, Provider,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ModelsResponse, build_headers,
@@ -40,6 +40,7 @@ impl OpencodeProvider {
         provider: OPENCODE_PROVIDER_NAME.to_string(),
         name: m.name,
         alias: m.alias,
+        image_generation: m.image_generation,
       })
       .collect();
     let client = HttpClient::new(OPENCODE_BASE_URL.to_string(), timeouts);
@@ -75,7 +76,14 @@ impl Provider for OpencodeProvider {
     return &self.name;
   }
 
-  fn list_models(&self) -> Vec<Model> {
+  fn capabilities(&self) -> Vec<Capability> {
+    return vec![Capability::Chat];
+  }
+
+  fn list_models(&self, capability: Capability) -> Vec<Model> {
+    if capability != Capability::Chat {
+      return Vec::new();
+    }
     return self.models.clone();
   }
 

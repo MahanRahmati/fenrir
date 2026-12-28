@@ -20,7 +20,7 @@ use crate::engine::session_actor::{
   SessionActor, SessionHandle, SessionRequest, TokenChunk,
 };
 use crate::persona_manager::PersonaManager;
-use crate::provider_manager::{Model, ProviderManager};
+use crate::provider_manager::{Capability, Model, ProviderManager};
 use crate::session_manager::ToolApprovalStatus;
 use crate::session_manager::session::Session;
 use crate::vlog;
@@ -335,7 +335,7 @@ impl Broker {
           client_id,
           ServerEvent::ModelsListed {
             request_id,
-            models: self.provider_manager.list_models(),
+            models: self.provider_manager.list_models(Capability::Chat),
             current,
           },
         );
@@ -688,7 +688,7 @@ impl Broker {
           client_id,
           ServerEvent::ModelsListed {
             request_id,
-            models: self.provider_manager.list_models(),
+            models: self.provider_manager.list_models(Capability::Chat),
             current,
           },
         );

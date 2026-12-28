@@ -6,6 +6,7 @@ use anyhow::{Result, bail};
 use crate::config::Config;
 use crate::config::secrets::Secrets;
 use crate::network::NetworkTimeouts;
+pub use crate::provider_manager::provider::Capability;
 pub use crate::provider_manager::provider::ChatUsage;
 pub use crate::provider_manager::provider::Model;
 pub use crate::provider_manager::provider::ToolCall;
@@ -59,12 +60,14 @@ impl ProviderManager {
       &providers,
       "small model",
       default_model.as_ref(),
+      Capability::Chat,
     );
     let large_model = resolve_model(
       config.general.large_model.as_deref(),
       &providers,
       "large model",
       default_model.as_ref(),
+      Capability::Chat,
     );
     return Self {
       providers,
@@ -74,10 +77,12 @@ impl ProviderManager {
     };
   }
 
-  pub fn list_models(&self) -> Vec<Model> {
+  pub fn list_models(&self, capability: Capability) -> Vec<Model> {
     let mut models = Vec::new();
     for provider in self.providers.iter() {
-      models.extend(provider.list_models());
+      if provider.capabilities().contains(&capability) {
+        models.extend(provider.list_models(capability));
+      }
     }
     return models;
   }
@@ -156,15 +161,18 @@ fn resolve_default_model(
   config: &Config,
   providers: &[Box<dyn Provider>],
 ) -> Option<Model> {
-  if let Some(model) =
-    find_model(config.general.model.as_deref(), providers, "model")
-  {
+  if let Some(model) = find_model(
+    config.general.model.as_deref(),
+    providers,
+    "model",
+    Capability::Chat,
+  ) {
     return Some(model);
   }
 
   let model = providers
     .iter()
-    .find_map(|p| p.list_models().into_iter().next());
+    .find_map(|p| p.list_models(Capability::Chat).into_iter().next());
   if let Some(model) = &model {
     vlog!(
       "Using default provider '{}' model '{}'",
@@ -180,8 +188,9 @@ fn resolve_model(
   providers: &[Box<dyn Provider>],
   setting: &str,
   default_model: Option<&Model>,
+  capability: Capability,
 ) -> Option<Model> {
-  if let Some(model) = find_model(configured, providers, setting) {
+  if let Some(model) = find_model(configured, providers, setting, capability) {
     return Some(model);
   }
   if configured.is_some() {
@@ -194,6 +203,7 @@ fn find_model(
   model_str: Option<&str>,
   providers: &[Box<dyn Provider>],
   setting: &str,
+  capability: Capability,
 ) -> Option<Model> {
   let model_str = model_str?;
   let Some((provider_name, model_name)) = model_str.split_once('/') else {
@@ -205,7 +215,11 @@ fn find_model(
   let Some(model) = providers
     .iter()
     .find(|p| p.name() == provider_name)
-    .and_then(|p| p.list_models().into_iter().find(|m| m.name == model_name))
+    .and_then(|p| {
+      p.list_models(capability)
+        .into_iter()
+        .find(|m| m.name == model_name)
+    })
   else {
     vlog!(
       "Failed to select provider '{provider_name}' model '{model_name}' for {setting}"

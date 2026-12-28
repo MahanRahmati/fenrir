@@ -98,6 +98,8 @@ pub struct ZaiConfig {
 pub struct ProviderModel {
   pub name: String,
   pub alias: Option<String>,
+  #[serde(default)]
+  pub image_generation: bool,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]

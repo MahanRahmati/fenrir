@@ -544,21 +544,25 @@ fn models_popup_scenario() -> Scenario {
       provider: "anthropic".to_string(),
       name: "claude-sonnet-4-20250514".to_string(),
       alias: Some("claude-sonnet-4".to_string()),
+      image_generation: false,
     },
     Model {
       provider: "anthropic".to_string(),
       name: "claude-opus-4-20250514".to_string(),
       alias: Some("claude-opus-4".to_string()),
+      image_generation: false,
     },
     Model {
       provider: "openai".to_string(),
       name: "gpt-5".to_string(),
       alias: None,
+      image_generation: false,
     },
     Model {
       provider: "openrouter".to_string(),
       name: "deepseek/deepseek-r1".to_string(),
       alias: Some("deepseek-r1".to_string()),
+      image_generation: false,
     },
   ];
   scenario
