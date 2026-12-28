@@ -31,6 +31,7 @@ pub struct GeneralConfig {
   pub model: Option<String>,
   pub small_model: Option<String>,
   pub large_model: Option<String>,
+  pub image_model: Option<String>,
   pub default_persona: Option<String>,
   pub stream: bool,
   pub show_reasoning: bool,
@@ -49,6 +50,7 @@ impl Default for GeneralConfig {
       model: None,
       small_model: None,
       large_model: None,
+      image_model: None,
       default_persona: None,
       stream: true,
       show_reasoning: true,
@@ -329,6 +331,7 @@ impl Config {
       ("general.model", self.general.model.as_deref()),
       ("general.small_model", self.general.small_model.as_deref()),
       ("general.large_model", self.general.large_model.as_deref()),
+      ("general.image_model", self.general.image_model.as_deref()),
     ] {
       if let Some(value) = value
         && value.trim().is_empty()

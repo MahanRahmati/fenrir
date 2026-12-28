@@ -26,6 +26,7 @@ use crate::vlog;
 pub struct ProviderManager {
   providers: Vec<Box<dyn Provider>>,
   default_model: Option<Model>,
+  default_image_model: Option<Model>,
   small_model: Option<Model>,
   large_model: Option<Model>,
 }
@@ -58,6 +59,10 @@ impl ProviderManager {
       providers.push(Box::new(provider));
     }
     let default_model = resolve_default_model(&config, &providers);
+    let default_image_model = resolve_default_image_model(
+      config.general.image_model.as_deref(),
+      &providers,
+    );
     let small_model = resolve_model(
       config.general.small_model.as_deref(),
       &providers,
@@ -75,6 +80,7 @@ impl ProviderManager {
     return Self {
       providers,
       default_model,
+      default_image_model,
       small_model,
       large_model,
     };
@@ -92,6 +98,10 @@ impl ProviderManager {
 
   pub fn default_model(&self) -> Option<Model> {
     return self.default_model.clone();
+  }
+
+  pub fn default_image_model(&self) -> Option<Model> {
+    return self.default_image_model.clone();
   }
 
   pub async fn generate_image(
@@ -211,6 +221,18 @@ fn resolve_default_model(
     );
   }
   return model;
+}
+
+fn resolve_default_image_model(
+  value: Option<&str>,
+  providers: &[Box<dyn Provider>],
+) -> Option<Model> {
+  return find_model(
+    value,
+    providers,
+    "image model",
+    Capability::ImageGeneration,
+  );
 }
 
 fn resolve_model(
