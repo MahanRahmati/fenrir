@@ -1,6 +1,6 @@
 use std::pin::Pin;
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use futures::Stream;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +30,47 @@ impl Model {
 pub enum Capability {
   Chat,
   ImageGeneration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageFormat {
+  Png,
+  Jpeg,
+  Webp,
+}
+
+impl ImageFormat {
+  pub fn from_name(name: &str) -> Result<Self> {
+    return match name.to_ascii_lowercase().as_str() {
+      "png" => Ok(ImageFormat::Png),
+      "jpg" | "jpeg" => Ok(ImageFormat::Jpeg),
+      "webp" => Ok(ImageFormat::Webp),
+      _ => bail!("Unsupported image format '{name}'"),
+    };
+  }
+
+  pub fn as_str(self) -> &'static str {
+    return match self {
+      ImageFormat::Png => "png",
+      ImageFormat::Jpeg => "jpeg",
+      ImageFormat::Webp => "webp",
+    };
+  }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ImageRequest {
+  pub prompt: String,
+  pub width: Option<u32>,
+  pub height: Option<u32>,
+  pub batch_count: Option<u32>,
+  pub output_format: Option<ImageFormat>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GeneratedImage {
+  pub bytes: Vec<u8>,
+  pub format: ImageFormat,
 }
 
 pub struct ToolCall {
@@ -89,4 +130,9 @@ pub trait Provider: Send + Sync {
     skills: Option<&SkillRegistry>,
     cwd: &str,
   ) -> Result<ChatStream>;
+  async fn generate_image(
+    &self,
+    model: &str,
+    request: &ImageRequest,
+  ) -> Result<Vec<GeneratedImage>>;
 }

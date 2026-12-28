@@ -1,16 +1,18 @@
 use std::collections::HashMap;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use futures::{StreamExt, future};
 
 use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
-  Capability, ChatResponse, ChatStream, Model, Provider,
+  Capability, ChatResponse, ChatStream, GeneratedImage, ImageRequest, Model,
+  Provider,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
-  ChatCompletionRequest, ChatCompletionResponse, ModelsResponse, build_headers,
-  build_request, parse_context_window, parse_response, parse_sse_chunk,
+  ChatCompletionRequest, ChatCompletionResponse, ImageGenerationResponse,
+  ModelsResponse, build_headers, build_image_request, build_request,
+  parse_context_window, parse_image_response, parse_response, parse_sse_chunk,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -158,5 +160,28 @@ impl Provider for OpenAICompatibleProvider {
     });
 
     return Ok(Box::pin(mapped));
+  }
+
+  async fn generate_image(
+    &self,
+    model: &str,
+    request: &ImageRequest,
+  ) -> Result<Vec<GeneratedImage>> {
+    if request.prompt.trim().is_empty() {
+      bail!("Image prompt must not be empty");
+    }
+    let body = build_image_request(model, request);
+    let headers = self.build_headers();
+
+    vlog!("Sending image generation request to open ai compatible server");
+
+    let response: ImageGenerationResponse = self
+      .client
+      .post(&body, "/v1/images/generations", headers)
+      .await
+      .context("Failed to generate image")?;
+
+    return parse_image_response(response, &self.client, request.output_format)
+      .await;
   }
 }

@@ -86,6 +86,33 @@ impl HttpClient {
     return Ok(parsed_response);
   }
 
+  pub async fn get_bytes(&self, url: &str) -> Result<Vec<u8>> {
+    let full_url = if url.starts_with("http://") || url.starts_with("https://")
+    {
+      url.to_string()
+    } else {
+      self.url_builder(url)
+    };
+    vlog!("Sending GET request to: {}", full_url);
+
+    let request_builder = self.client.get(&full_url);
+    let request_builder = self.apply_timeout(request_builder);
+    let request_builder = Self::apply_headers(request_builder, None);
+
+    let response = request_builder
+      .send()
+      .await
+      .map_err(NetworkError::Transport)
+      .context(format!("Failed to send request to '{full_url}'"))?;
+    let response = Self::ensure_success(response).await?;
+    let bytes = response
+      .bytes()
+      .await
+      .context("Failed to read response body")?;
+
+    return Ok(bytes.to_vec());
+  }
+
   pub async fn post<T, B>(
     &self,
     body: &B,

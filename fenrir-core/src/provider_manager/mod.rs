@@ -8,6 +8,9 @@ use crate::config::secrets::Secrets;
 use crate::network::NetworkTimeouts;
 pub use crate::provider_manager::provider::Capability;
 pub use crate::provider_manager::provider::ChatUsage;
+pub use crate::provider_manager::provider::GeneratedImage;
+pub use crate::provider_manager::provider::ImageFormat;
+pub use crate::provider_manager::provider::ImageRequest;
 pub use crate::provider_manager::provider::Model;
 pub use crate::provider_manager::provider::ToolCall;
 use crate::provider_manager::provider::{ChatResponse, ChatStream, Provider};
@@ -89,6 +92,33 @@ impl ProviderManager {
 
   pub fn default_model(&self) -> Option<Model> {
     return self.default_model.clone();
+  }
+
+  pub async fn generate_image(
+    &self,
+    model: &Model,
+    request: &ImageRequest,
+  ) -> Result<Vec<GeneratedImage>> {
+    return self
+      .get_image_provider(model)?
+      .generate_image(&model.name, request)
+      .await;
+  }
+
+  fn get_image_provider(&self, model: &Model) -> Result<&dyn Provider> {
+    let provider = self.get_provider(&model.provider)?;
+    let supported = provider
+      .list_models(Capability::ImageGeneration)
+      .iter()
+      .any(|listed| listed.name == model.name);
+    if !supported {
+      bail!(
+        "Model '{}/{}' does not support image generation",
+        model.provider,
+        model.name
+      );
+    }
+    return Ok(provider);
   }
 
   pub fn small_model(&self) -> Option<Model> {

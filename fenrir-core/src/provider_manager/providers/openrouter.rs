@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use futures::{StreamExt, future};
 
 use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
-  Capability, ChatResponse, ChatStream, Model, Provider,
+  Capability, ChatResponse, ChatStream, GeneratedImage, ImageRequest, Model,
+  Provider,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ExtraBody, ExtraMetadata,
@@ -165,5 +166,16 @@ impl Provider for OpenRouterProvider {
     });
 
     return Ok(Box::pin(mapped));
+  }
+
+  async fn generate_image(
+    &self,
+    _model: &str,
+    _request: &ImageRequest,
+  ) -> Result<Vec<GeneratedImage>> {
+    bail!(
+      "Provider '{}' does not support image generation",
+      self.name()
+    );
   }
 }

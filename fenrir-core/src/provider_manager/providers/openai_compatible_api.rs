@@ -11,10 +11,12 @@ use crate::mentions::{
   PathKind, classify_path, extract_paths, mime_type, skill_context,
   split_skill_mentions, strip_attached_mentions,
 };
+use crate::network::HttpClient;
 use crate::network::sse::SSEChunk;
 use crate::prompt::think::strip_inline_reasoning;
 use crate::provider_manager::provider::{
-  ChatResponse, ChatStreamDelta, ChatUsage, StreamToolCallDelta, ToolCall,
+  ChatResponse, ChatStreamDelta, ChatUsage, GeneratedImage, ImageFormat,
+  ImageRequest, StreamToolCallDelta, ToolCall,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -199,6 +201,81 @@ pub struct ModelMeta {
 #[derive(Debug, Deserialize, Clone)]
 pub struct ModelLimit {
   pub context: Option<u64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ImageGenerationRequest {
+  pub model: String,
+  pub prompt: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub n: Option<u32>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub size: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub output_format: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ImageGenerationResponse {
+  #[serde(default)]
+  pub data: Vec<ImageData>,
+  #[serde(default)]
+  pub output_format: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ImageData {
+  #[serde(default)]
+  pub b64_json: Option<String>,
+  #[serde(default)]
+  pub url: Option<String>,
+}
+
+pub fn build_image_request(
+  model: &str,
+  request: &ImageRequest,
+) -> ImageGenerationRequest {
+  let size = match (request.width, request.height) {
+    (Some(width), Some(height)) => Some(format!("{width}x{height}")),
+    _ => None,
+  };
+  return ImageGenerationRequest {
+    model: model.to_string(),
+    prompt: request.prompt.clone(),
+    n: request.batch_count,
+    size,
+    output_format: request.output_format.map(|f| f.as_str().to_string()),
+  };
+}
+
+pub async fn parse_image_response(
+  response: ImageGenerationResponse,
+  client: &HttpClient,
+  requested_format: Option<ImageFormat>,
+) -> Result<Vec<GeneratedImage>> {
+  if response.data.is_empty() {
+    bail!("Image generation returned no images");
+  }
+  let format = match &response.output_format {
+    Some(name) => ImageFormat::from_name(name)?,
+    None => requested_format.unwrap_or(ImageFormat::Png),
+  };
+  let mut images = Vec::with_capacity(response.data.len());
+  for item in response.data {
+    let bytes = if let Some(encoded) = item.b64_json {
+      STANDARD
+        .decode(encoded.trim())
+        .context("Failed to decode base64 image data")?
+    } else if let Some(url) = item.url {
+      client.get_bytes(&url).await.with_context(|| {
+        format!("Failed to download generated image from '{url}'")
+      })?
+    } else {
+      bail!("Image response contains neither b64_json nor url");
+    };
+    images.push(GeneratedImage { bytes, format });
+  }
+  return Ok(images);
 }
 
 pub fn build_headers(api_key: Option<&str>) -> HashMap<String, String> {
