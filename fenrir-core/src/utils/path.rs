@@ -1,5 +1,8 @@
 use std::path::{Component, Path, PathBuf};
 
+use anyhow::{Context, Result};
+use jiff::ZonedDateTime;
+
 use crate::utils::xdg;
 
 pub fn is_path_within(path_str: &str, cwd: &Path) -> bool {
@@ -48,6 +51,23 @@ fn normalize(path: &Path) -> PathBuf {
     }
   }
   return result;
+}
+
+pub fn data_dir(name: &str) -> Result<PathBuf> {
+  let data_home =
+    xdg::data_home().context("Cannot determine the fenrir data directory")?;
+  return Ok(data_home.join(name));
+}
+
+pub fn is_directory_destination(path: &Path, raw: &str) -> bool {
+  return path.is_dir()
+    || raw.ends_with(std::path::MAIN_SEPARATOR)
+    || path.extension().is_none();
+}
+
+pub fn timestamped_name(prefix: &str, suffix: &str) -> String {
+  let timestamp = ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S");
+  return format!("{prefix}_{timestamp}{suffix}");
 }
 
 pub fn to_relative_path(path: &str) -> String {

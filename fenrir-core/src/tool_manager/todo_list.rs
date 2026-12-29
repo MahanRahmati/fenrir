@@ -6,7 +6,7 @@ use crate::files::operations::{
 };
 use crate::tool_manager::helpers::{get_optional_param, get_param};
 use crate::tool_manager::tool::{Tool, ToolContext, ToolParams};
-use crate::utils::xdg;
+use crate::utils::path::data_dir;
 
 pub const TODO_LIST_TOOL_NAME: &str = "todo_list";
 
@@ -46,9 +46,7 @@ pub struct TodoListTool;
 
 impl TodoListTool {
   async fn todos_path(session_id: Uuid) -> Result<String> {
-    let data_home =
-      xdg::data_home().context("Cannot determine the fenrir data directory")?;
-    let dir = data_home.join("todos");
+    let dir = data_dir("todos")?;
     create_directory_all(dir.to_string_lossy().as_ref())
       .await
       .context(format!("Cannot create directory '{}'", dir.display()))?;

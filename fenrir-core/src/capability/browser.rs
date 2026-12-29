@@ -9,9 +9,9 @@ use crate::capability::window;
 use crate::files::operations::{
   create_directory_all, get_file_size, get_modified_time, read_dir, rename_file,
 };
+use crate::utils::path::data_dir;
 use crate::utils::process;
 use crate::utils::sleep::{delay, milli_delay, poll};
-use crate::utils::xdg;
 
 const DEFAULT_FOCUS_DELAY: u64 = 5;
 const PRINT_DIALOG_DELAY_SECS: u64 = 10;
@@ -146,9 +146,7 @@ async fn newest_pdf(dir: &str, start: SystemTime) -> Option<String> {
 }
 
 async fn pdf_dir() -> Result<String> {
-  let data_home =
-    xdg::data_home().context("Cannot determine the fenrir data directory")?;
-  let dir = data_home.join("pdfs").to_string_lossy().to_string();
+  let dir = data_dir("pdfs")?.to_string_lossy().to_string();
   create_directory_all(&dir)
     .await
     .context(format!("Cannot create directory '{dir}'"))?;

@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, bail};
-use jiff::ZonedDateTime;
 use tokio::time;
 
 use crate::files::operations::{
@@ -10,6 +9,9 @@ use crate::files::operations::{
   remove_file,
 };
 use crate::utils::image::optimize_image;
+use crate::utils::path::{
+  data_dir, is_directory_destination, timestamped_name,
+};
 use crate::utils::process;
 use crate::utils::sleep::poll;
 use crate::utils::xdg;
@@ -65,9 +67,7 @@ pub async fn screenshot(
     Some(path) => path,
     None => default_destination().context("Cannot determine save location")?,
   };
-  let destination = resolve_destination(destination)
-    .await
-    .context("Cannot determine save location")?;
+  let destination = resolve_destination(destination);
 
   if let Some(parent) = Path::new(&destination).parent()
     && let Some(parent_str) = parent.as_os_str().to_str()
@@ -114,7 +114,7 @@ async fn capture(_dirs: &[PathBuf]) -> Result<process::Output> {
       .first()
       .context("Cannot determine where to save the screenshot")?;
     let source = dir
-      .join(timestamped_name("screenshot"))
+      .join(timestamped_name("screenshot", ".png"))
       .to_string_lossy()
       .to_string();
     return process::run("screencapture", &["-x", &source], None)
@@ -130,29 +130,15 @@ async fn capture(_dirs: &[PathBuf]) -> Result<process::Output> {
   }
 }
 
-async fn resolve_destination(destination: String) -> Result<String> {
+fn resolve_destination(destination: String) -> String {
   let path = Path::new(&destination);
-  if path.is_dir()
-    || destination.ends_with(std::path::MAIN_SEPARATOR)
-    || path.extension().is_none()
-  {
-    let dir = destination.trim_end_matches(std::path::MAIN_SEPARATOR);
-    create_directory_all(dir)
-      .await
-      .context(format!("Cannot create directory '{dir}'"))?;
-    return Ok(
-      Path::new(dir)
-        .join(timestamped_name("screenshot"))
-        .to_string_lossy()
-        .to_string(),
-    );
+  if is_directory_destination(path, &destination) {
+    return path
+      .join(timestamped_name("screenshot", ".png"))
+      .to_string_lossy()
+      .to_string();
   }
-  return Ok(destination);
-}
-
-fn timestamped_name(prefix: &str) -> String {
-  let timestamp = ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S");
-  return format!("{prefix}_{timestamp}.png");
+  return destination;
 }
 
 fn picture_dirs() -> Vec<PathBuf> {
@@ -167,11 +153,10 @@ fn picture_dirs() -> Vec<PathBuf> {
 }
 
 fn default_destination() -> Result<String> {
-  let data_home = xdg::data_home()?;
-  let dir = data_home.join("screenshots");
+  let dir = data_dir("screenshots")?;
   return Ok(
     dir
-      .join(timestamped_name("screenshot"))
+      .join(timestamped_name("screenshot", ".png"))
       .to_string_lossy()
       .to_string(),
   );

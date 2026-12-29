@@ -7,8 +7,8 @@ use crate::files::operations::{
   create_directory_all, file_exists, get_file_size, validate_file_exists,
 };
 use crate::utils::image::optimize_image;
+use crate::utils::path::data_dir;
 use crate::utils::process;
-use crate::utils::xdg;
 
 const RENDER_DPI: &str = "100";
 
@@ -74,9 +74,7 @@ pub async fn render_page(pdf: &str, page: u32) -> Result<String> {
 }
 
 async fn output_dir() -> Result<String> {
-  let data_home =
-    xdg::data_home().context("Cannot determine the fenrir data directory")?;
-  let dir = data_home.join("pdf_images").to_string_lossy().to_string();
+  let dir = data_dir("pdf_images")?.to_string_lossy().to_string();
   create_directory_all(&dir).await?;
   return Ok(dir);
 }
