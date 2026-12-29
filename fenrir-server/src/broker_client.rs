@@ -9,7 +9,7 @@ use fenrir_core::engine::broker::{BrokerHandle, ClientSender};
 use fenrir_core::engine::protocol::{
   ClientRequest, PersonaInfo, ServerEvent, SessionSummary, SessionView,
 };
-use fenrir_core::provider_manager::Model;
+use fenrir_core::provider_manager::{Capability, Model};
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -69,13 +69,17 @@ impl TempClient {
       .await;
   }
 
-  pub async fn list_models(&mut self) -> Result<(Vec<Model>, Option<Model>)> {
+  pub async fn list_models(
+    &mut self,
+    capability: Capability,
+  ) -> Result<(Vec<Model>, Option<Model>)> {
     let request_id = self.take_request_id();
     self
       .sender
       .send(ClientRequest::ListModels {
         request_id,
         session_id: None,
+        capability,
       })
       .await?;
     return self
@@ -84,6 +88,7 @@ impl TempClient {
           request_id: id,
           models,
           current,
+          ..
         } if id == request_id => Some((models, current)),
         _ => None,
       })

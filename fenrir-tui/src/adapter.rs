@@ -18,7 +18,7 @@ use fenrir_core::command::Command;
 use fenrir_core::engine::protocol::{
   PersonaInfo, ServerEvent, SessionSummary, SessionView, TurnOutcome,
 };
-use fenrir_core::provider_manager::Model;
+use fenrir_core::provider_manager::{Capability, Model};
 
 use crate::tui::Tui;
 
@@ -35,7 +35,9 @@ enum Mode {
   },
   Sessions,
   Personas,
-  Models,
+  Models {
+    capability: Capability,
+  },
 }
 
 struct Adapter {
@@ -49,6 +51,7 @@ struct Adapter {
   pending_review_request: Option<u64>,
   current_persona: Option<String>,
   current_model: Option<Model>,
+  current_image_model: Option<Model>,
   prediction_pending: bool,
   predict_after_turn: bool,
   predict_enabled: bool,
@@ -80,6 +83,7 @@ pub async fn run(
     pending_review_request: None,
     current_persona: None,
     current_model: None,
+    current_image_model: None,
     prediction_pending: false,
     predict_after_turn: false,
     predict_enabled,
@@ -111,6 +115,7 @@ pub async fn run(
       adapter.current_model = Some(model.clone());
       adapter.tui.set_model(&model.label());
     }
+    adapter.current_image_model = defaults.image_model;
   }
   if let Ok(sessions) = adapter.client.sessions().await {
     adapter.tui.update_sessions(sessions);
@@ -262,9 +267,10 @@ impl Adapter {
         self.open_personas(personas, current);
       }
       Command::Models => {
-        let models = self.client.models().await?;
-        let current = self.current_model.clone();
-        self.open_models(models, current);
+        self.list_models(Capability::Chat).await?;
+      }
+      Command::ImageModels => {
+        self.list_models(Capability::ImageGeneration).await?;
       }
       Command::Compact => {
         self.client.compact().await?;
@@ -303,6 +309,9 @@ impl Adapter {
       } => {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
+        if let Some(image_model) = &session.image_model {
+          self.current_image_model = Some(image_model.clone());
+        }
         if self.pending_review_request == Some(request_id) {
           self.pending_review_request = None;
           if let Err(error) = self.client.review(session.summary.id).await {
@@ -314,6 +323,9 @@ impl Adapter {
       ServerEvent::SessionLoaded { session, .. } => {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
+        if let Some(image_model) = &session.image_model {
+          self.current_image_model = Some(image_model.clone());
+        }
         self.show_session(&session);
       }
       ServerEvent::SessionsListed { sessions, .. } => {
@@ -328,21 +340,36 @@ impl Adapter {
         self.open_personas(personas, current);
       }
       ServerEvent::ModelsListed {
-        models, current, ..
+        capability,
+        models,
+        current,
+        ..
       } => {
         if let Some(model) = &current {
-          self.current_model = Some(model.clone());
+          match capability {
+            Capability::Chat => self.current_model = Some(model.clone()),
+            Capability::ImageGeneration => {
+              self.current_image_model = Some(model.clone());
+            }
+          }
         }
-        self.open_models(models, current);
+        self.open_models(capability, models, current);
       }
       ServerEvent::PersonaUpdated { persona, .. } => {
         self.current_persona = Some(persona.clone());
         self.tui.set_persona(&persona);
       }
-      ServerEvent::ModelUpdated { model, .. } => {
-        self.current_model = Some(model.clone());
-        self.tui.set_model(&model.label());
-      }
+      ServerEvent::ModelUpdated {
+        capability, model, ..
+      } => match capability {
+        Capability::Chat => {
+          self.tui.set_model(&model.label());
+          self.current_model = Some(model);
+        }
+        Capability::ImageGeneration => {
+          self.current_image_model = Some(model);
+        }
+      },
       ServerEvent::CommandCatalog { commands, .. } => {
         self.tui.open_help_popup(commands);
       }
@@ -554,13 +581,21 @@ impl Adapter {
         let session_id = self.client.state().visible_session();
         self.client.set_persona_for(session_id, name).await?;
       }
-    } else if matches!(self.mode, Mode::Models) && !self.tui.models_popup_open()
+    } else if matches!(self.mode, Mode::Models { .. })
+      && !self.tui.models_popup_open()
     {
       changed = true;
-      self.mode = Mode::Idle;
+      let Mode::Models { capability } =
+        std::mem::replace(&mut self.mode, Mode::Idle)
+      else {
+        unreachable!();
+      };
       if let Some(model) = self.tui.get_selected_model() {
         let session_id = self.client.state().visible_session();
-        self.client.set_model_for(session_id, model).await?;
+        self
+          .client
+          .set_model_for(session_id, capability, model)
+          .await?;
       }
     } else if matches!(self.mode, Mode::Approval { .. })
       && !self.tui.confirm_popup_open()
@@ -683,9 +718,24 @@ impl Adapter {
     self.mode = Mode::Personas;
   }
 
-  fn open_models(&mut self, models: Vec<Model>, current: Option<Model>) {
-    self.tui.open_models_popup(models, current);
-    self.mode = Mode::Models;
+  async fn list_models(&mut self, capability: Capability) -> Result<()> {
+    let models = self.client.models(capability).await?;
+    let current = match capability {
+      Capability::Chat => self.current_model.clone(),
+      Capability::ImageGeneration => self.current_image_model.clone(),
+    };
+    self.open_models(capability, models, current);
+    return Ok(());
+  }
+
+  fn open_models(
+    &mut self,
+    capability: Capability,
+    models: Vec<Model>,
+    current: Option<Model>,
+  ) {
+    self.tui.open_models_popup(capability, models, current);
+    self.mode = Mode::Models { capability };
   }
 
   fn open_next_approval(&mut self) -> bool {

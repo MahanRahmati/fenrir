@@ -23,6 +23,7 @@ pub enum RepoRequest {
     parent_id: Option<Uuid>,
     persona: Option<String>,
     model: Option<Model>,
+    image_model: Option<Model>,
     cwd: String,
     reply: oneshot::Sender<Result<Session>>,
   },
@@ -61,6 +62,11 @@ pub enum RepoRequest {
   SetModel {
     session_id: Uuid,
     model: Model,
+    reply: oneshot::Sender<Result<()>>,
+  },
+  SetImageModel {
+    session_id: Uuid,
+    image_model: Model,
     reply: oneshot::Sender<Result<()>>,
   },
   InsertQueuedMessage {
@@ -115,9 +121,12 @@ impl RepoHandle {
     &self,
     persona: Option<String>,
     model: Option<Model>,
+    image_model: Option<Model>,
     cwd: String,
   ) -> Result<Session> {
-    return self.create_child_session(None, persona, model, cwd).await;
+    return self
+      .create_child_session(None, persona, model, image_model, cwd)
+      .await;
   }
 
   pub async fn create_child_session(
@@ -125,6 +134,7 @@ impl RepoHandle {
     parent_id: Option<Uuid>,
     persona: Option<String>,
     model: Option<Model>,
+    image_model: Option<Model>,
     cwd: String,
   ) -> Result<Session> {
     let (reply, rx) = oneshot::channel();
@@ -134,6 +144,7 @@ impl RepoHandle {
         parent_id,
         persona,
         model,
+        image_model,
         cwd,
         reply,
       })
@@ -243,6 +254,23 @@ impl RepoHandle {
       .send(RepoRequest::SetModel {
         session_id,
         model: model.clone(),
+        reply,
+      })
+      .await?;
+    return rx.await?;
+  }
+
+  pub async fn set_image_model(
+    &self,
+    session_id: Uuid,
+    image_model: &Model,
+  ) -> Result<()> {
+    let (reply, rx) = oneshot::channel();
+    self
+      .tx
+      .send(RepoRequest::SetImageModel {
+        session_id,
+        image_model: image_model.clone(),
         reply,
       })
       .await?;
@@ -413,10 +441,12 @@ impl RepoActor {
         parent_id,
         persona,
         model,
+        image_model,
         cwd,
         reply,
       } => {
-        let mut session = Session::new(parent_id, model, &self.config, &cwd);
+        let mut session =
+          Session::new(parent_id, model, image_model, &self.config, &cwd);
         if let Some(name) = persona {
           if let Err(e) = session.persona_manager.set(&name) {
             let _ = reply.send(Err(e));
@@ -487,6 +517,14 @@ impl RepoActor {
         reply,
       } => {
         let result = self.repo.set_model(session_id, &model).await;
+        let _ = reply.send(result);
+      }
+      RepoRequest::SetImageModel {
+        session_id,
+        image_model,
+        reply,
+      } => {
+        let result = self.repo.set_image_model(session_id, &image_model).await;
         let _ = reply.send(result);
       }
       RepoRequest::InsertQueuedMessage {

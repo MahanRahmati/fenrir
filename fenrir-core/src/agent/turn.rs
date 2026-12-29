@@ -9,6 +9,7 @@ use crate::engine::protocol::{
 };
 use crate::persona_manager::REVIEWER_PERSONA;
 use crate::prompt::{PromptKind, compaction, review, system};
+use crate::provider_manager::Capability;
 use crate::session_manager::session::Session;
 
 pub async fn run_turn(
@@ -68,6 +69,7 @@ pub async fn run_turn(
             .send(SessionEvent::Event(ServerEvent::ModelUpdated {
               request_id,
               session_id: Some(session.id),
+              capability: Capability::Chat,
               model,
             }))
             .await;

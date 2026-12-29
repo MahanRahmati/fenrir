@@ -12,7 +12,7 @@ use fenrir_core::client::api::{
 };
 use fenrir_core::command::Command;
 use fenrir_core::engine::protocol::{ClientRequest, PromptMode};
-use fenrir_core::provider_manager::Model;
+use fenrir_core::provider_manager::{Capability, Model};
 
 use super::stream;
 use crate::adapter::AdapterHandle;
@@ -231,10 +231,15 @@ pub async fn set_model(
     .send(ClientRequest::SetModel {
       request_id: request.request_id,
       session_id: request.session_id,
+      capability: request.capability,
       model: request.model,
     })
     .await?;
-  return Ok(ApiAccepted::accepted("Model change requested"));
+  let message = match request.capability {
+    Capability::Chat => "Model change requested",
+    Capability::ImageGeneration => "Image model change requested",
+  };
+  return Ok(ApiAccepted::accepted(message));
 }
 
 pub async fn review(
@@ -317,20 +322,29 @@ pub async fn defaults(
   let mut client = adapter.connect().await?;
   let result = async {
     let (_, persona) = client.list_personas().await?;
-    let (_, model) = client.list_models().await?;
-    return Ok::<_, Error>((persona, model));
+    let (_, model) = client.list_models(Capability::Chat).await?;
+    let (_, image_model) =
+      client.list_models(Capability::ImageGeneration).await?;
+    return Ok::<_, Error>((persona, model, image_model));
   }
   .await;
   client.disconnect().await;
 
-  let (persona, model) = result?;
+  let (persona, model, image_model) = result?;
   let Some(persona) = persona else {
     return Err(ApiError::new(
       StatusCode::INTERNAL_SERVER_ERROR,
       "No default persona configured",
     ));
   };
-  return Ok(success(DefaultsData { persona, model }, "Defaults loaded"));
+  return Ok(success(
+    DefaultsData {
+      persona,
+      model,
+      image_model,
+    },
+    "Defaults loaded",
+  ));
 }
 
 async fn sender(

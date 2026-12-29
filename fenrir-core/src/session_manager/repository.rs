@@ -22,6 +22,7 @@ pub(crate) struct SessionRow {
   pub(crate) last_interaction: i64,
   pub(crate) persona: String,
   pub(crate) model: Option<Model>,
+  pub(crate) image_model: Option<Model>,
   pub(crate) cwd: String,
   pub(crate) messages: Vec<Message>,
   pub(crate) summaries: Vec<Summary>,
@@ -42,6 +43,11 @@ impl SessionRepository {
         .context("Failed to serialize session model")?,
       None => String::new(),
     };
+    let image_model = match &session.image_model {
+      Some(model) => serde_json::to_string(model)
+        .context("Failed to serialize session image model")?,
+      None => String::new(),
+    };
     self
       .db
       .execute(
@@ -54,6 +60,7 @@ impl SessionRepository {
           session.last_interaction,
           session.persona.as_str(),
           model,
+          image_model,
           session.cwd.as_str(),
         ),
       )
@@ -172,6 +179,26 @@ impl SessionRepository {
     return Ok(());
   }
 
+  pub async fn set_image_model(
+    &self,
+    session_id: Uuid,
+    image_model: &Model,
+  ) -> Result<()> {
+    let image_model = serde_json::to_string(image_model)
+      .context("Failed to serialize session image model")?;
+    self
+      .db
+      .execute(
+        UPDATE_SESSION_IMAGE_MODEL,
+        (image_model, session_id.to_string()),
+      )
+      .await
+      .context(format!(
+        "Failed to update image model for session '{session_id}'"
+      ))?;
+    return Ok(());
+  }
+
   pub(crate) async fn load<F>(&self, id: Uuid, build: F) -> Result<Session>
   where
     F: FnOnce(SessionRow) -> Session,
@@ -240,6 +267,12 @@ impl SessionRepository {
     };
     let cwd: String = row.get(7).unwrap_or_default();
     let cwd = if cwd.is_empty() { String::new() } else { cwd };
+    let image_model: String = row.get(8).unwrap_or_default();
+    let image_model = if image_model.is_empty() {
+      None
+    } else {
+      serde_json::from_str(&image_model).ok()
+    };
 
     let mut messages_rows = self
       .db
@@ -352,6 +385,7 @@ impl SessionRepository {
       last_interaction,
       persona,
       model,
+      image_model,
       cwd,
       messages,
       summaries,

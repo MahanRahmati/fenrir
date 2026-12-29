@@ -1,5 +1,7 @@
 use uuid::Uuid;
 
+use crate::provider_manager::Capability;
+
 pub const HEALTH: &str = "/api/health";
 pub const DEFAULTS: &str = "/api/defaults";
 pub const CONNECTIONS: &str = "/api/connections";
@@ -52,6 +54,10 @@ pub fn connection_persona(client_id: Uuid) -> String {
 
 pub fn connection_model(client_id: Uuid) -> String {
   return fill_client(CONNECTION_MODEL, client_id);
+}
+
+pub fn models(capability: Capability) -> String {
+  return format!("{MODELS}?capability={}", capability.as_str());
 }
 
 pub fn connection_session(client_id: Uuid, session_id: Uuid) -> String {

@@ -19,7 +19,7 @@ use crate::client::urls;
 use crate::engine::protocol::{
   CommandInfo, PersonaInfo, PromptMode, ServerEvent, SessionSummary,
 };
-use crate::provider_manager::Model;
+use crate::provider_manager::{Capability, Model};
 
 type EventStream = Pin<Box<dyn Stream<Item = reqwest::Result<Vec<u8>>> + Send>>;
 
@@ -97,8 +97,8 @@ impl ApiClient {
     return Ok(data.personas);
   }
 
-  pub async fn models(&self) -> Result<Vec<Model>> {
-    let data: ModelsData = self.get(urls::MODELS).await?;
+  pub async fn models(&self, capability: Capability) -> Result<Vec<Model>> {
+    let data: ModelsData = self.get(&urls::models(capability)).await?;
     return Ok(data.models);
   }
 
@@ -218,12 +218,14 @@ impl ApiClient {
   pub async fn set_model_for(
     &mut self,
     session_id: Option<Uuid>,
+    capability: Capability,
     model: Model,
   ) -> Result<u64> {
     let request_id = self.take_request_id();
     let body = ModelRequest {
       request_id,
       session_id,
+      capability,
       model,
     };
     let path = urls::connection_model(self.client_id);

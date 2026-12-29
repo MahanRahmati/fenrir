@@ -26,10 +26,20 @@ impl Model {
   }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Capability {
   Chat,
   ImageGeneration,
+}
+
+impl Capability {
+  pub fn as_str(self) -> &'static str {
+    return match self {
+      Capability::Chat => "chat",
+      Capability::ImageGeneration => "image_generation",
+    };
+  }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

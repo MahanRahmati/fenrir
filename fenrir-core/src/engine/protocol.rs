@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::command::Command;
 use crate::persona_manager::Persona;
-use crate::provider_manager::{ChatUsage, Model};
+use crate::provider_manager::{Capability, ChatUsage, Model};
 use crate::session_manager::{
   Message, QueuedMessage, Summary, ToolApprovalStatus,
 };
@@ -44,6 +44,7 @@ pub struct SessionView {
   pub summary: SessionSummary,
   pub persona: String,
   pub model: Option<Model>,
+  pub image_model: Option<Model>,
   pub messages: Vec<Message>,
   pub summaries: Vec<Summary>,
 }
@@ -96,6 +97,7 @@ pub enum ClientRequest {
   ListModels {
     request_id: u64,
     session_id: Option<Uuid>,
+    capability: Capability,
   },
   SetPersona {
     request_id: u64,
@@ -105,6 +107,7 @@ pub enum ClientRequest {
   SetModel {
     request_id: u64,
     session_id: Option<Uuid>,
+    capability: Capability,
     model: Model,
   },
   Subscribe {
@@ -175,6 +178,7 @@ pub enum ServerEvent {
   },
   ModelsListed {
     request_id: u64,
+    capability: Capability,
     models: Vec<Model>,
     current: Option<Model>,
   },
@@ -186,6 +190,7 @@ pub enum ServerEvent {
   ModelUpdated {
     request_id: u64,
     session_id: Option<Uuid>,
+    capability: Capability,
     model: Model,
   },
   CommandCatalog {

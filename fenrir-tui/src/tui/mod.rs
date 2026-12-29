@@ -40,8 +40,7 @@ use crate::tui::statusline::StatusLine;
 use fenrir_core::engine::protocol::{
   CommandInfo, PersonaInfo, SessionStatus, SessionSummary,
 };
-use fenrir_core::provider_manager::ChatUsage;
-use fenrir_core::provider_manager::Model;
+use fenrir_core::provider_manager::{Capability, ChatUsage, Model};
 use fenrir_core::session_manager::Message;
 use fenrir_core::tool_manager::ToolPreview;
 
@@ -76,6 +75,7 @@ pub struct Tui {
   sessions_popup: SessionsPopup,
   personas_popup: ListPopup<PersonaInfo>,
   models_popup: ListPopup<Model>,
+  models_popup_title: &'static str,
   confirm_popup: ConfirmPopup,
   completion_popup: CompletionPopup,
   statusline: StatusLine,
@@ -100,6 +100,7 @@ impl Tui {
       sessions_popup: SessionsPopup::new(),
       personas_popup: ListPopup::new(),
       models_popup: ListPopup::new(),
+      models_popup_title: "Models",
       confirm_popup: ConfirmPopup::new(),
       completion_popup: CompletionPopup::new(cwd),
       statusline: StatusLine::new(cwd),
@@ -255,7 +256,7 @@ impl Tui {
 
     self.sessions_popup.draw(frame);
     self.personas_popup.draw(frame, "Personas");
-    self.models_popup.draw(frame, "Models");
+    self.models_popup.draw(frame, self.models_popup_title);
     self.help_popup.draw(frame);
     self.confirm_popup.draw(frame);
   }
@@ -583,9 +584,14 @@ impl Tui {
 
   pub fn open_models_popup(
     &mut self,
+    capability: Capability,
     models: Vec<Model>,
     current: Option<Model>,
   ) {
+    self.models_popup_title = match capability {
+      Capability::Chat => "Models",
+      Capability::ImageGeneration => "Image models",
+    };
     let current =
       current.and_then(|model| models.iter().position(|m| *m == model));
     self.models_popup.open(models, current);

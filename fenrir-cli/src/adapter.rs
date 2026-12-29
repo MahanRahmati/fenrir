@@ -10,7 +10,7 @@ use fenrir_core::command::Command;
 use fenrir_core::engine::protocol::{
   CommandInfo, PersonaInfo, ServerEvent, SessionSummary, SessionView,
 };
-use fenrir_core::provider_manager::Model;
+use fenrir_core::provider_manager::{Capability, Model};
 use fenrir_core::session_manager::Message;
 use fenrir_core::tool_manager::SUBAGENT_TOOL_NAME;
 use fenrir_core::tool_manager::task_summary;
@@ -37,6 +37,7 @@ enum Mode {
     personas: Vec<PersonaInfo>,
   },
   Models {
+    capability: Capability,
     models: Vec<Model>,
   },
 }
@@ -53,6 +54,7 @@ struct Adapter {
   turn_requests: HashSet<u64>,
   current_persona: Option<String>,
   current_model: Option<Model>,
+  current_image_model: Option<Model>,
   reasoning_open: bool,
   reasoning_ends_with_newline: bool,
   subagent_calls: HashSet<String>,
@@ -63,10 +65,13 @@ pub async fn run(base_url: &str) -> Result<()> {
     .map(|path| path.display().to_string())
     .unwrap_or_default();
   let client = ApiClient::connect(base_url, &cwd).await?;
-  let (current_persona, current_model) = match client.defaults().await {
-    Ok(defaults) => (Some(defaults.persona), defaults.model),
-    Err(_) => (None, None),
-  };
+  let (current_persona, current_model, current_image_model) =
+    match client.defaults().await {
+      Ok(defaults) => {
+        (Some(defaults.persona), defaults.model, defaults.image_model)
+      }
+      Err(_) => (None, None, None),
+    };
   let (input_tx, input_rx) = mpsc::channel(32);
   spawn_input_task(input_tx);
   let mut adapter = Adapter {
@@ -81,6 +86,7 @@ pub async fn run(base_url: &str) -> Result<()> {
     turn_requests: HashSet::new(),
     current_persona,
     current_model,
+    current_image_model,
     reasoning_open: false,
     reasoning_ends_with_newline: false,
     subagent_calls: HashSet::new(),
@@ -190,9 +196,11 @@ impl Adapter {
           }
           false
         }
-        Mode::Models { models } => {
-          if let Some(index) = parse_index(&line, models.len(), "model")
-            && let Err(error) = self.select_model(models[index].clone()).await
+        Mode::Models { capability, models } => {
+          let label = capability_label(capability);
+          if let Some(index) = parse_index(&line, models.len(), label)
+            && let Err(error) =
+              self.select_model(capability, models[index].clone()).await
           {
             print_error(&error);
           }
@@ -232,7 +240,10 @@ impl Adapter {
       Command::New => self.create_new_session().await,
       Command::Sessions => self.list_sessions().await,
       Command::Personas => self.list_personas().await,
-      Command::Models => self.list_models().await,
+      Command::Models => self.list_models(Capability::Chat).await,
+      Command::ImageModels => {
+        self.list_models(Capability::ImageGeneration).await
+      }
       Command::Compact => self.compact_session().await,
       Command::Review => self.review_session().await,
       Command::Help => self.show_help().await,
@@ -254,6 +265,9 @@ impl Adapter {
         self.complete_event_request(request_id);
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
+        if let Some(image_model) = &session.image_model {
+          self.current_image_model = Some(image_model.clone());
+        }
         if self.new_session_request == Some(request_id) {
           self.new_session_request = None;
           println!("Persona set to: {}", session.persona);
@@ -273,6 +287,9 @@ impl Adapter {
         self.complete_event_request(request_id);
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
+        if let Some(image_model) = &session.image_model {
+          self.current_image_model = Some(image_model.clone());
+        }
         print_session(&session);
       }
       ServerEvent::SessionsListed { request_id, .. }
@@ -291,11 +308,22 @@ impl Adapter {
         println!("Persona set to: {persona}");
       }
       ServerEvent::ModelUpdated {
-        request_id, model, ..
+        request_id,
+        capability,
+        model,
+        ..
       } => {
         self.complete_event_request(request_id);
-        self.current_model = Some(model.clone());
-        println!("Model set to: {}", model.label());
+        match capability {
+          Capability::Chat => {
+            self.current_model = Some(model.clone());
+            println!("Model set to: {}", model.label());
+          }
+          Capability::ImageGeneration => {
+            self.current_image_model = Some(model.clone());
+            println!("Image model set to: {}", model.label());
+          }
+        }
       }
       ServerEvent::UserMessage { .. } => {}
       ServerEvent::PromptHistoryListed { .. } => {}
@@ -463,10 +491,13 @@ impl Adapter {
     return Ok(());
   }
 
-  async fn list_models(&mut self) -> Result<()> {
-    let models = self.client.models().await?;
-    let current = self.current_model.clone();
-    self.open_models(models, current);
+  async fn list_models(&mut self, capability: Capability) -> Result<()> {
+    let models = self.client.models(capability).await?;
+    let current = match capability {
+      Capability::Chat => self.current_model.clone(),
+      Capability::ImageGeneration => self.current_image_model.clone(),
+    };
+    self.open_models(capability, models, current);
     return Ok(());
   }
 
@@ -511,9 +542,16 @@ impl Adapter {
     return Ok(());
   }
 
-  async fn select_model(&mut self, model: Model) -> Result<()> {
+  async fn select_model(
+    &mut self,
+    capability: Capability,
+    model: Model,
+  ) -> Result<()> {
     let session_id = self.client.state().visible_session();
-    let request_id = self.client.set_model_for(session_id, model).await?;
+    let request_id = self
+      .client
+      .set_model_for(session_id, capability, model)
+      .await?;
     self.add_pending(request_id, false);
     return Ok(());
   }
@@ -618,9 +656,15 @@ impl Adapter {
     self.mode = Mode::Personas { personas };
   }
 
-  fn open_models(&mut self, models: Vec<Model>, current: Option<Model>) {
+  fn open_models(
+    &mut self,
+    capability: Capability,
+    models: Vec<Model>,
+    current: Option<Model>,
+  ) {
+    let label = capability_label(capability);
     if models.is_empty() {
-      println!("No models found.");
+      println!("No {label}s found.");
       return;
     }
     let lines: Vec<String> = models
@@ -634,9 +678,9 @@ impl Adapter {
       })
       .collect();
     print_indexed_list(&lines);
-    println!("Enter model index to switch to (or empty to skip): ");
+    println!("Enter {label} index to switch to (or empty to skip): ");
     flush();
-    self.mode = Mode::Models { models };
+    self.mode = Mode::Models { capability, models };
   }
 
   async fn cancel_turn(&mut self) -> Result<()> {
@@ -752,6 +796,13 @@ fn print_session_messages(messages: &[Message]) {
       _ => {}
     }
   }
+}
+
+fn capability_label(capability: Capability) -> &'static str {
+  return match capability {
+    Capability::Chat => "model",
+    Capability::ImageGeneration => "image model",
+  };
 }
 
 fn parse_index(input: &str, count: usize, name: &str) -> Option<usize> {

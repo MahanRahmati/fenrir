@@ -22,6 +22,7 @@ pub struct ToolContext<'a> {
   pub skills: &'a SkillRegistry,
   pub persona: &'a Persona,
   pub model: &'a Model,
+  pub image_model: Option<&'a Model>,
   pub provider_manager: &'a ProviderManager,
   pub repository: &'a RepoHandle,
   pub events: &'a Sender<SessionEvent>,

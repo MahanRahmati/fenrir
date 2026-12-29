@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use uuid::Uuid;
 
 use crate::engine::protocol::CommandInfo;
-use crate::provider_manager::Model;
+use crate::provider_manager::{Capability, Model};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -10,6 +10,7 @@ pub enum Command {
   Sessions,
   Personas,
   Models,
+  ImageModels,
   Compact,
   Review,
   Help,
@@ -24,7 +25,9 @@ pub enum Effect {
   },
   ListSessions,
   ListPersonas,
-  ListModels,
+  ListModels {
+    capability: Capability,
+  },
   Compact {
     session_id: Uuid,
   },
@@ -61,6 +64,11 @@ const COMMANDS: &[CommandEntry] = &[
     command: Command::Models,
     name: "/models",
     description: "List all available models",
+  },
+  CommandEntry {
+    command: Command::ImageModels,
+    name: "/image-models",
+    description: "List all available image models",
   },
   CommandEntry {
     command: Command::Compact,
@@ -105,6 +113,7 @@ impl Command {
       "/sessions" => Self::Sessions,
       "/personas" => Self::Personas,
       "/models" => Self::Models,
+      "/image-models" => Self::ImageModels,
       "/compact" => Self::Compact,
       "/review" => Self::Review,
       "/help" => Self::Help,
@@ -124,7 +133,12 @@ impl Command {
       }),
       Self::Sessions => Ok(Effect::ListSessions),
       Self::Personas => Ok(Effect::ListPersonas),
-      Self::Models => Ok(Effect::ListModels),
+      Self::Models => Ok(Effect::ListModels {
+        capability: Capability::Chat,
+      }),
+      Self::ImageModels => Ok(Effect::ListModels {
+        capability: Capability::ImageGeneration,
+      }),
       Self::Compact => {
         let Some(session_id) = session_id else {
           bail!("No session selected");

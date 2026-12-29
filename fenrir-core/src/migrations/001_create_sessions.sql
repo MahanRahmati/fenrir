@@ -6,5 +6,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   last_interaction INTEGER NOT NULL,
   persona TEXT NOT NULL,
   model TEXT NOT NULL,
+  image_model TEXT NOT NULL,
   cwd TEXT NOT NULL
 );

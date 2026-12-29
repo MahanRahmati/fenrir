@@ -81,6 +81,7 @@ pub struct Session {
   pub messages: Vec<Message>,
   pub summaries: Vec<Summary>,
   pub model: Option<Model>,
+  pub image_model: Option<Model>,
   pub tool_manager: ToolManager,
   pub persona_manager: PersonaManager,
   pub hook_manager: HookManager,
@@ -93,6 +94,7 @@ impl Session {
   pub fn new(
     parent_id: Option<Uuid>,
     model: Option<Model>,
+    image_model: Option<Model>,
     config: &Config,
     cwd: &str,
   ) -> Self {
@@ -105,6 +107,7 @@ impl Session {
       last_interaction: now,
       persona: PersonaManager::default_for(config).name().to_string(),
       model: model.clone(),
+      image_model,
       cwd: cwd.to_owned(),
       messages: Vec::new(),
       summaries: Vec::new(),
@@ -140,6 +143,7 @@ impl Session {
       messages: row.messages,
       summaries: row.summaries,
       model,
+      image_model: row.image_model,
       tool_manager,
       persona_manager,
       hook_manager,

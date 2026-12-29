@@ -79,7 +79,11 @@ impl Tool for GenerateImageTool {
         .filter(|path| !path.trim().is_empty());
     let destination = resolve_destination(requested, context.cwd)?;
 
-    let Some(model) = context.provider_manager.default_image_model() else {
+    let Some(model) = context
+      .image_model
+      .cloned()
+      .or_else(|| context.provider_manager.default_image_model())
+    else {
       bail!("No image model is configured.");
     };
     if context

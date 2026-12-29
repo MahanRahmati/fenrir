@@ -6,5 +6,6 @@ INSERT INTO sessions (
   last_interaction,
   persona,
   model,
+  image_model,
   cwd
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);

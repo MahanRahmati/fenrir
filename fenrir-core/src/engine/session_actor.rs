@@ -17,7 +17,7 @@ use crate::engine::protocol::{
 };
 use crate::engine::repo_actor::RepoHandle;
 use crate::persona_manager::PersonaManager;
-use crate::provider_manager::{Model, ProviderManager};
+use crate::provider_manager::{Capability, Model, ProviderManager};
 use crate::session_manager::session::Session;
 use crate::utils::duration::elapsed_seconds;
 
@@ -53,6 +53,7 @@ pub enum SessionRequest {
   },
   SetModel {
     request_id: u64,
+    capability: Capability,
     model: Model,
   },
   Predict,
@@ -235,7 +236,7 @@ impl SessionActor {
                 self.set_persona(request_id, &name).await;
               }
             }
-            SessionRequest::SetModel { request_id, model } => {
+            SessionRequest::SetModel { request_id, capability, model } => {
               if shutting_down {
                 continue;
               }
@@ -247,7 +248,7 @@ impl SessionActor {
                     .to_string(),
                 }).await;
               } else {
-                self.set_model(request_id, model).await;
+                self.set_model(request_id, capability, model).await;
               }
             }
             SessionRequest::Predict => {
@@ -557,16 +558,32 @@ impl SessionActor {
     }
   }
 
-  async fn set_model(&mut self, request_id: u64, model: Model) {
+  async fn set_model(
+    &mut self,
+    request_id: u64,
+    capability: Capability,
+    model: Model,
+  ) {
     let Some(mut session) = self.session.take() else {
       return;
     };
-    let result = match self.repo.set_model(session.id, &model).await {
-      Ok(()) => {
-        session.model = Some(model.clone());
-        Ok(())
+    let result = match capability {
+      Capability::Chat => match self.repo.set_model(session.id, &model).await {
+        Ok(()) => {
+          session.model = Some(model.clone());
+          Ok(())
+        }
+        Err(e) => Err(e),
+      },
+      Capability::ImageGeneration => {
+        match self.repo.set_image_model(session.id, &model).await {
+          Ok(()) => {
+            session.image_model = Some(model.clone());
+            Ok(())
+          }
+          Err(e) => Err(e),
+        }
       }
-      Err(e) => Err(e),
     };
     self.session = Some(session);
     match result {
@@ -575,6 +592,7 @@ impl SessionActor {
           .emit(ServerEvent::ModelUpdated {
             request_id,
             session_id: Some(self.id),
+            capability,
             model,
           })
           .await;

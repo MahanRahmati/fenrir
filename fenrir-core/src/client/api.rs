@@ -4,7 +4,7 @@ use uuid::Uuid;
 use crate::engine::protocol::{
   CommandInfo, PersonaInfo, PromptMode, SessionSummary, SessionView,
 };
-use crate::provider_manager::Model;
+use crate::provider_manager::{Capability, Model};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -44,6 +44,7 @@ pub struct ConnectionData {
 pub struct DefaultsData {
   pub persona: String,
   pub model: Option<Model>,
+  pub image_model: Option<Model>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -112,6 +113,7 @@ pub struct PersonaRequest {
 pub struct ModelRequest {
   pub request_id: u64,
   pub session_id: Option<Uuid>,
+  pub capability: Capability,
   pub model: Model,
 }
 

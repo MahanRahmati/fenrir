@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use fenrir_core::command::Command;
 use fenrir_core::engine::protocol::{SessionStatus, SessionSummary};
-use fenrir_core::provider_manager::{ChatUsage, Model};
+use fenrir_core::provider_manager::{Capability, ChatUsage, Model};
 use fenrir_core::tool_manager::{
   ToolPreview, ToolPreviewLine, ToolPreviewLineKind,
 };
@@ -21,7 +21,7 @@ const CELL_WIDTH: f32 = 9.0;
 const CELL_HEIGHT: f32 = 19.0;
 const FONT_SIZE: f32 = 15.0;
 const PADDING: f32 = 12.0;
-const FONT_FAMILY: &str = "Hack";
+const FONT_FAMILY: &str = "Hack Nerd Font";
 const SESSION_NOW: i64 = 1_798_044_000;
 const PROJECT_DIR: &str = "~/Projects/fenrir";
 const STATUSLINE_DIR: &str =
@@ -565,9 +565,11 @@ fn models_popup_scenario() -> Scenario {
       image_generation: false,
     },
   ];
-  scenario
-    .tui
-    .open_models_popup(models.clone(), Some(models[2].clone()));
+  scenario.tui.open_models_popup(
+    Capability::Chat,
+    models.clone(),
+    Some(models[2].clone()),
+  );
   return scenario;
 }
 

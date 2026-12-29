@@ -103,6 +103,7 @@ impl BrokerHandle {
 struct Draft {
   persona: Option<String>,
   model: Option<Model>,
+  image_model: Option<Model>,
 }
 
 struct ConnectedClient {
@@ -244,6 +245,7 @@ impl Broker {
           .create_session(
             persona.or_else(|| self.draft_persona(client_id)),
             self.model_or_default(client_id, model),
+            self.image_model_or_default(client_id),
             self.client_cwd(client_id)?,
           )
           .await?;
@@ -329,17 +331,11 @@ impl Broker {
       ClientRequest::ListModels {
         request_id,
         session_id,
+        capability,
       } => {
-        let current = self.current_model(client_id, session_id).await?;
-        self.send_to(
-          client_id,
-          ServerEvent::ModelsListed {
-            request_id,
-            models: self.provider_manager.list_models(Capability::Chat),
-            current,
-          },
-        );
-        return Ok(());
+        return self
+          .list_models(request_id, client_id, session_id, capability)
+          .await;
       }
       ClientRequest::SetPersona {
         request_id,
@@ -380,10 +376,16 @@ impl Broker {
       ClientRequest::SetModel {
         request_id,
         session_id,
+        capability,
         model,
       } => {
         if let Some(client) = self.clients.get_mut(&client_id) {
-          client.draft.model = Some(model.clone());
+          match capability {
+            Capability::Chat => client.draft.model = Some(model.clone()),
+            Capability::ImageGeneration => {
+              client.draft.image_model = Some(model.clone());
+            }
+          }
         }
         match session_id {
           Some(session_id) => {
@@ -395,7 +397,11 @@ impl Broker {
               .context("Session actor is not running")?;
             handle
               .requests
-              .send(SessionRequest::SetModel { request_id, model })
+              .send(SessionRequest::SetModel {
+                request_id,
+                capability,
+                model,
+              })
               .await?;
           }
           None => {
@@ -404,6 +410,7 @@ impl Broker {
               ServerEvent::ModelUpdated {
                 request_id,
                 session_id: None,
+                capability,
                 model,
               },
             );
@@ -454,6 +461,7 @@ impl Broker {
               .create_session(
                 self.draft_persona(client_id),
                 self.model_or_default(client_id, None),
+                self.image_model_or_default(client_id),
                 self.client_cwd(client_id)?,
               )
               .await?;
@@ -642,6 +650,7 @@ impl Broker {
           .create_session(
             persona,
             self.model_or_default(client_id, model),
+            self.image_model_or_default(client_id),
             self.client_cwd(client_id)?,
           )
           .await?;
@@ -682,17 +691,10 @@ impl Broker {
         );
         return Ok(());
       }
-      Effect::ListModels => {
-        let current = self.current_model(client_id, session_id).await?;
-        self.send_to(
-          client_id,
-          ServerEvent::ModelsListed {
-            request_id,
-            models: self.provider_manager.list_models(Capability::Chat),
-            current,
-          },
-        );
-        return Ok(());
+      Effect::ListModels { capability } => {
+        return self
+          .list_models(request_id, client_id, session_id, capability)
+          .await;
       }
       Effect::ShowHelp => {
         self.send_to(
@@ -713,6 +715,7 @@ impl Broker {
               .create_session(
                 self.draft_persona(client_id),
                 self.model_or_default(client_id, None),
+                self.image_model_or_default(client_id),
                 self.client_cwd(client_id)?,
               )
               .await?;
@@ -777,6 +780,12 @@ impl Broker {
     {
       self.repo.set_model(session_id, &model).await?;
       session.model = Some(model);
+    }
+    if session.image_model.is_none()
+      && let Some(image_model) = self.provider_manager.default_image_model()
+    {
+      self.repo.set_image_model(session_id, &image_model).await?;
+      session.image_model = Some(image_model);
     }
     return Ok(session);
   }
@@ -1231,6 +1240,19 @@ impl Broker {
       .and_then(|client| client.draft.model.clone());
   }
 
+  fn image_model_or_default(&self, client_id: Uuid) -> Option<Model> {
+    return self
+      .draft_image_model(client_id)
+      .or_else(|| self.provider_manager.default_image_model());
+  }
+
+  fn draft_image_model(&self, client_id: Uuid) -> Option<Model> {
+    return self
+      .clients
+      .get(&client_id)
+      .and_then(|client| client.draft.image_model.clone());
+  }
+
   async fn current_persona(
     &self,
     client_id: Uuid,
@@ -1252,26 +1274,62 @@ impl Broker {
       });
   }
 
+  async fn list_models(
+    &mut self,
+    request_id: u64,
+    client_id: Uuid,
+    session_id: Option<Uuid>,
+    capability: Capability,
+  ) -> Result<()> {
+    let current = self
+      .current_model(client_id, session_id, capability)
+      .await?;
+    self.send_to(
+      client_id,
+      ServerEvent::ModelsListed {
+        request_id,
+        capability,
+        models: self.provider_manager.list_models(capability),
+        current,
+      },
+    );
+    return Ok(());
+  }
+
   async fn current_model(
     &self,
     client_id: Uuid,
     session_id: Option<Uuid>,
+    capability: Capability,
   ) -> Result<Option<Model>> {
-    return match session_id {
-      Some(id) => {
-        let session = self.load_session(id).await?;
-        Ok(
-          session
-            .model
-            .or_else(|| self.draft_model(client_id))
+    return match capability {
+      Capability::Chat => match session_id {
+        Some(id) => {
+          let session = self.load_session(id).await?;
+          Ok(
+            session
+              .model
+              .or_else(|| self.draft_model(client_id))
+              .or_else(|| self.default_model.clone()),
+          )
+        }
+        None => Ok(
+          self
+            .draft_model(client_id)
             .or_else(|| self.default_model.clone()),
-        )
-      }
-      None => Ok(
-        self
-          .draft_model(client_id)
-          .or_else(|| self.default_model.clone()),
-      ),
+        ),
+      },
+      Capability::ImageGeneration => match session_id {
+        Some(id) => {
+          let session = self.load_session(id).await?;
+          Ok(
+            session
+              .image_model
+              .or_else(|| self.image_model_or_default(client_id)),
+          )
+        }
+        None => Ok(self.image_model_or_default(client_id)),
+      },
     };
   }
 
@@ -1328,6 +1386,7 @@ fn view_of(session: &Session) -> SessionView {
     summary: summary_of(session),
     persona: session.persona_manager.current().name().to_string(),
     model: session.model.clone(),
+    image_model: session.image_model.clone(),
     messages: session.messages.clone(),
     summaries: session.summaries.clone(),
   };
