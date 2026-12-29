@@ -5,6 +5,7 @@ mod datetime;
 mod ddg;
 mod find_file;
 mod find_text;
+mod generate_image;
 mod git;
 mod goal_check;
 mod helpers;
@@ -45,6 +46,8 @@ pub use crate::tool_manager::find_file::FIND_FILE_TOOL_NAME;
 use crate::tool_manager::find_file::FindFileTool;
 pub use crate::tool_manager::find_text::FIND_TEXT_TOOL_NAME;
 use crate::tool_manager::find_text::FindTextTool;
+pub use crate::tool_manager::generate_image::GENERATE_IMAGE_TOOL_NAME;
+use crate::tool_manager::generate_image::GenerateImageTool;
 pub use crate::tool_manager::git::GIT_TOOL_NAME;
 use crate::tool_manager::git::GitTool;
 pub use crate::tool_manager::goal_check::GOAL_CHECK_TOOL_NAME;
@@ -124,6 +127,9 @@ impl ToolManager {
     }
     if config.permissions.screenshot {
       tools.push(Box::new(ScreenshotTool));
+    }
+    if config.permissions.generate_image {
+      tools.push(Box::new(GenerateImageTool));
     }
     if config.permissions.notify {
       tools.push(Box::new(NotifyTool));
@@ -210,6 +216,7 @@ impl ToolManager {
           SUBAGENT_TOOL_NAME => tool.execute(params, context).await,
           PLAN_TOOL_NAME => tool.execute(params, context).await,
           GOAL_CHECK_TOOL_NAME => tool.execute(params, context).await,
+          GENERATE_IMAGE_TOOL_NAME => tool.execute(params, context).await,
           SHELL_TOOL_NAME => {
             execute_with_timeout(
               tool.as_ref(),

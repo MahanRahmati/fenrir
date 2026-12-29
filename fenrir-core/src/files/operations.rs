@@ -51,6 +51,12 @@ pub async fn write_file(file_path: &str, content: &str) -> Result<()> {
     .context(format!("Cannot write to file '{file_path}'"));
 }
 
+pub async fn write_bytes(file_path: &str, content: &[u8]) -> Result<()> {
+  return tokio::fs::write(file_path, content)
+    .await
+    .context(format!("Cannot write to file '{file_path}'"));
+}
+
 pub async fn copy_file(from_path: &str, to_path: &str) -> Result<()> {
   return tokio::fs::copy(from_path, to_path)
     .await
