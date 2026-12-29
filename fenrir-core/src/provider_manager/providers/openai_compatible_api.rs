@@ -204,6 +204,11 @@ pub struct ModelLimit {
 }
 
 #[derive(Debug, Serialize)]
+pub struct UnloadModelRequest {
+  pub model: String,
+}
+
+#[derive(Debug, Serialize)]
 pub struct ImageGenerationRequest {
   pub model: String,
   pub prompt: String,

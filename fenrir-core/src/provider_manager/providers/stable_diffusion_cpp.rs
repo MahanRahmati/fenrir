@@ -20,11 +20,6 @@ use crate::tool_manager::tool::ToolSpec;
 pub const STABLE_DIFFUSION_CPP_PROVIDER_NAME: &str = "stable_diffusion_cpp";
 const POLL_INTERVAL: Duration = Duration::from_millis(500);
 
-struct Catalog {
-  recipes: Vec<Recipe>,
-  files: Vec<ModelFile>,
-}
-
 pub struct StableDiffusionCppProvider {
   name: String,
   api_key: Option<String>,
@@ -66,44 +61,30 @@ impl StableDiffusionCppProvider {
     return Some(headers);
   }
 
-  async fn fetch_catalog(&self) -> Result<Catalog> {
-    let headers = self.build_headers();
-    let recipes: RecipesResponse = self
+  async fn fetch_recipes(&self) -> Result<Vec<Recipe>> {
+    let response: RecipesResponse = self
       .client
-      .get("/sdcpp/v1/recipes", headers.clone())
+      .get("/sdcpp/v1/recipes", self.build_headers())
       .await
       .context("Failed to fetch stable-diffusion.cpp recipes")?;
-    let files: ModelFilesResponse = self
-      .client
-      .get("/sdcpp/v1/model-files", headers)
-      .await
-      .context("Failed to fetch stable-diffusion.cpp model files")?;
-    return Ok(Catalog {
-      recipes: recipes.recipes,
-      files: files.files,
-    });
+    return Ok(response.recipes);
   }
 
   fn resolve_model(
     &self,
     model: &Model,
-    catalog: &Catalog,
+    recipes: &[Recipe],
   ) -> Result<ModelSelection> {
-    let Some(recipe) = catalog
-      .recipes
-      .iter()
-      .find(|recipe| recipe.id == model.name)
+    let Some(recipe) = recipes.iter().find(|recipe| recipe.id == model.name)
     else {
       bail!(
         "Recipe '{}' is not available on the stable-diffusion.cpp server",
         model.name
       );
     };
-    return resolve_selection(recipe, &catalog.files).with_context(|| {
-      format!(
-        "Cannot resolve image model '{}/{}'",
-        STABLE_DIFFUSION_CPP_PROVIDER_NAME, model.name
-      )
+    return Ok(ModelSelection {
+      recipe: recipe.id.clone(),
+      models: recipe.models.clone(),
     });
   }
 
@@ -213,8 +194,8 @@ impl Provider for StableDiffusionCppProvider {
         "Image model '{STABLE_DIFFUSION_CPP_PROVIDER_NAME}/{model}' is not configured"
       );
     };
-    let catalog = self.fetch_catalog().await?;
-    let selection = self.resolve_model(configured, &catalog)?;
+    let recipes = self.fetch_recipes().await?;
+    let selection = self.resolve_model(configured, &recipes)?;
     let selection_request = if self.needs_selection(&selection).await? {
       Some(selection)
     } else {
@@ -247,6 +228,13 @@ impl Provider for StableDiffusionCppProvider {
       images.push(GeneratedImage { bytes, format });
     }
     return Ok(images);
+  }
+
+  async fn unload_model(&self, _model: &str) -> Result<()> {
+    bail!(
+      "Provider '{}' does not support unloading models",
+      self.name()
+    );
   }
 }
 
@@ -304,189 +292,18 @@ struct RecipesResponse {
   recipes: Vec<Recipe>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Deserialize)]
 struct Recipe {
   id: String,
   #[serde(default)]
-  slots: Vec<RecipeSlot>,
-  #[serde(default)]
-  required_any: Vec<Vec<String>>,
-  #[serde(default)]
   models: HashMap<String, String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct RecipeSlot {
-  id: String,
-  #[serde(default)]
-  label: Option<String>,
-  #[serde(default)]
-  required: bool,
-  #[serde(default)]
-  category: Option<String>,
-  #[serde(default)]
-  categories: Option<Vec<String>>,
-}
-
-impl RecipeSlot {
-  fn categories(&self) -> Vec<&str> {
-    if let Some(categories) = &self.categories {
-      return categories.iter().map(String::as_str).collect();
-    }
-    return self.category.as_deref().into_iter().collect::<Vec<&str>>();
-  }
-
-  fn display_name(&self) -> &str {
-    return self.label.as_deref().unwrap_or(&self.id);
-  }
-}
-
-#[derive(Debug, Deserialize)]
-struct ModelFilesResponse {
-  files: Vec<ModelFile>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct ModelFile {
-  id: String,
-  category: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct ModelSelection {
   recipe: String,
+  #[serde(default, skip_serializing_if = "HashMap::is_empty")]
   models: HashMap<String, String>,
-}
-
-fn resolve_selection(
-  recipe: &Recipe,
-  files: &[ModelFile],
-) -> Result<ModelSelection> {
-  let mut selected: HashMap<String, String> = HashMap::new();
-  for slot in &recipe.slots {
-    let categories = slot.categories();
-    let chosen = recipe.models.get(&slot.id).cloned();
-    if let Some(file_id) = chosen {
-      validate_file(recipe, slot, &categories, files, &file_id)?;
-      selected.insert(slot.id.clone(), file_id);
-      continue;
-    }
-    if !slot.required {
-      continue;
-    }
-
-    let candidates = compatible_files(&categories, files);
-    match candidates.as_slice() {
-      [] => {
-        bail!(
-          "Recipe '{}' requires '{}', but no compatible file was found in [{}]",
-          recipe.id,
-          slot.display_name(),
-          categories.join(", ")
-        );
-      }
-      [file] => {
-        selected.insert(slot.id.clone(), file.id.clone());
-      }
-      _ => {
-        let ids = candidates
-          .iter()
-          .map(|file| file.id.as_str())
-          .collect::<Vec<&str>>()
-          .join(", ");
-        bail!(
-          "Several files match '{}' for recipe '{}': {ids}",
-          slot.display_name(),
-          recipe.id
-        );
-      }
-    }
-  }
-
-  for group in &recipe.required_any {
-    if group.iter().any(|slot| selected.contains_key(slot)) {
-      continue;
-    }
-    let mut ambiguous = Vec::new();
-    let mut matches = false;
-    for slot_id in group {
-      let Some(slot) = recipe.slots.iter().find(|slot| &slot.id == slot_id)
-      else {
-        continue;
-      };
-      let categories = slot.categories();
-      let candidates = compatible_files(&categories, files);
-      match candidates.as_slice() {
-        [] => {}
-        [file] => {
-          selected.insert(slot.id.clone(), file.id.clone());
-          matches = true;
-          break;
-        }
-        _ => {
-          let ids = candidates
-            .iter()
-            .map(|file| file.id.as_str())
-            .collect::<Vec<&str>>()
-            .join(", ");
-          ambiguous.push(format!("'{}': {ids}", slot.display_name()));
-        }
-      }
-    }
-    if !matches {
-      if ambiguous.is_empty() {
-        bail!(
-          "Recipe '{}' requires one of [{}], but none is available",
-          recipe.id,
-          group.join(", ")
-        );
-      }
-      bail!(
-        "Several files match the optional components for recipe '{}': {}",
-        recipe.id,
-        ambiguous.join("; ")
-      );
-    }
-  }
-
-  return Ok(ModelSelection {
-    recipe: recipe.id.clone(),
-    models: selected,
-  });
-}
-
-fn compatible_files<'a>(
-  categories: &[&str],
-  files: &'a [ModelFile],
-) -> Vec<&'a ModelFile> {
-  return files
-    .iter()
-    .filter(|file| categories.contains(&file.category.as_str()))
-    .collect();
-}
-
-fn validate_file(
-  recipe: &Recipe,
-  slot: &RecipeSlot,
-  categories: &[&str],
-  files: &[ModelFile],
-  file_id: &str,
-) -> Result<()> {
-  let Some(file) = files.iter().find(|file| file.id == file_id) else {
-    bail!(
-      "Component file '{file_id}' for '{}' is not in the server catalog",
-      slot.id
-    );
-  };
-  if !categories.contains(&file.category.as_str()) {
-    bail!(
-      "Component file '{file_id}' for recipe '{}' has category '{}', expected one of [{}]",
-      recipe.id,
-      file.category,
-      categories.join(", ")
-    );
-  }
-  return Ok(());
 }
 
 fn current_selection(status: &Value) -> Option<ModelSelection> {

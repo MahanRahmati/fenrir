@@ -163,4 +163,11 @@ impl Provider for OpencodeProvider {
       self.name()
     );
   }
+
+  async fn unload_model(&self, _model: &str) -> Result<()> {
+    bail!(
+      "Provider '{}' does not support unloading models",
+      self.name()
+    );
+  }
 }

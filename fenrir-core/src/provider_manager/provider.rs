@@ -135,4 +135,5 @@ pub trait Provider: Send + Sync {
     model: &str,
     request: &ImageRequest,
   ) -> Result<Vec<GeneratedImage>>;
+  async fn unload_model(&self, model: &str) -> Result<()>;
 }

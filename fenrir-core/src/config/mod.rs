@@ -42,6 +42,7 @@ pub struct GeneralConfig {
   pub predict_next_prompt: bool,
   pub prompt_history: bool,
   pub auto_continue: bool,
+  pub unload_chat_model_for_image_generation: bool,
 }
 
 impl Default for GeneralConfig {
@@ -61,6 +62,7 @@ impl Default for GeneralConfig {
       predict_next_prompt: true,
       prompt_history: true,
       auto_continue: true,
+      unload_chat_model_for_image_generation: false,
     };
   }
 }

@@ -123,6 +123,13 @@ impl ProviderManager {
       .await;
   }
 
+  pub async fn unload_model(&self, model: &Model) -> Result<()> {
+    return self
+      .get_provider(&model.provider)?
+      .unload_model(&model.name)
+      .await;
+  }
+
   fn get_image_provider(&self, model: &Model) -> Result<&dyn Provider> {
     let provider = self.get_provider(&model.provider)?;
     let supported = provider
