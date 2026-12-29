@@ -368,6 +368,14 @@ impl Adapter {
           flush();
         }
       }
+      ServerEvent::ToolProgress {
+        message, subagent, ..
+      } => {
+        if subagent.is_none() {
+          println!("[progress] {message}");
+          flush();
+        }
+      }
       ServerEvent::ToolApprovalRequest {
         correlation,
         tool_call_id,

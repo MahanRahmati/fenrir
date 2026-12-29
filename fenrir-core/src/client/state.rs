@@ -231,6 +231,7 @@ impl ClientState {
       ServerEvent::UserMessage { .. }
       | ServerEvent::Token { .. }
       | ServerEvent::ToolCall { .. }
+      | ServerEvent::ToolProgress { .. }
       | ServerEvent::ToolResult { .. }
       | ServerEvent::Subagents { .. }
       | ServerEvent::Retrying { .. }
@@ -341,6 +342,7 @@ impl ClientState {
       | ServerEvent::TurnStarted { correlation, .. }
       | ServerEvent::Token { correlation, .. }
       | ServerEvent::ToolCall { correlation, .. }
+      | ServerEvent::ToolProgress { correlation, .. }
       | ServerEvent::ToolApprovalRequest { correlation, .. }
       | ServerEvent::ToolApprovalResult { correlation, .. }
       | ServerEvent::ToolResult { correlation, .. }

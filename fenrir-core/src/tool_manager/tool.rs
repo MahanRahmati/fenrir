@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::config::Config;
 use crate::config::secrets::Secrets;
-use crate::engine::protocol::{Correlation, SessionEvent};
+use crate::engine::protocol::{Correlation, SessionEvent, SubagentRef};
 use crate::engine::repo_actor::RepoHandle;
 use crate::persona_manager::Persona;
 use crate::provider_manager::{Model, ProviderManager};
@@ -27,6 +27,8 @@ pub struct ToolContext<'a> {
   pub repository: &'a RepoHandle,
   pub events: &'a Sender<SessionEvent>,
   pub correlation: Correlation,
+  pub subagent: Option<SubagentRef>,
+  pub emit_tool_events: bool,
   pub cancel: &'a CancellationToken,
   pub session_id: Uuid,
   pub tool_call_id: &'a str,

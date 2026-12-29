@@ -432,6 +432,15 @@ impl Adapter {
           self.tui.add_tool_call(id, name, arguments, preview);
         }
       }
+      ServerEvent::ToolProgress {
+        id,
+        message,
+        subagent,
+        ..
+      } => {
+        let depth = if subagent.is_some() { 1 } else { 0 };
+        self.tui.set_tool_progress(depth, &id, message);
+      }
       ServerEvent::ToolApprovalRequest { .. } => {}
       ServerEvent::ToolApprovalResult { .. } => {}
       ServerEvent::ToolResult {

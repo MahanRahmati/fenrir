@@ -227,6 +227,13 @@ pub enum ServerEvent {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     subagent: Option<SubagentRef>,
   },
+  ToolProgress {
+    correlation: Correlation,
+    id: String,
+    message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    subagent: Option<SubagentRef>,
+  },
   ToolApprovalRequest {
     correlation: Correlation,
     tool_call_id: String,
@@ -301,6 +308,7 @@ impl ServerEvent {
     return match self {
       ServerEvent::Token { subagent, .. }
       | ServerEvent::ToolCall { subagent, .. }
+      | ServerEvent::ToolProgress { subagent, .. }
       | ServerEvent::ToolResult { subagent, .. }
       | ServerEvent::Retrying { subagent, .. } => subagent.as_ref(),
       _ => None,
@@ -324,6 +332,7 @@ impl ServerEvent {
       ServerEvent::TurnStarted { .. } => "turn_started",
       ServerEvent::Token { .. } => "token",
       ServerEvent::ToolCall { .. } => "tool_call",
+      ServerEvent::ToolProgress { .. } => "tool_progress",
       ServerEvent::ToolApprovalRequest { .. } => "tool_approval_request",
       ServerEvent::ToolApprovalResult { .. } => "tool_approval_result",
       ServerEvent::ToolResult { .. } => "tool_result",

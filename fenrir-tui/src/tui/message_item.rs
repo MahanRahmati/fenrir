@@ -59,6 +59,7 @@ pub struct MessageItem {
   tool_call_id: Option<String>,
   tool_name: Option<String>,
   tool_view: ToolCallView,
+  tool_progress: Option<String>,
   tool_result: Option<(String, bool)>,
   markdown: markdown::Renderer,
   wrapped: Option<(u16, Vec<Line<'static>>)>,
@@ -76,6 +77,7 @@ impl MessageItem {
       tool_call_id: None,
       tool_name: None,
       tool_view: ToolCallView::default(),
+      tool_progress: None,
       tool_result: None,
       markdown: markdown::Renderer::new(),
       wrapped: None,
@@ -144,13 +146,23 @@ impl MessageItem {
       tool_call_id: Some(id),
       tool_name: Some(name),
       tool_view,
+      tool_progress: None,
       tool_result: None,
       markdown: markdown::Renderer::new(),
       wrapped: None,
     };
   }
 
+  pub fn set_tool_progress(&mut self, progress: Option<String>) {
+    if self.tool_progress == progress {
+      return;
+    }
+    self.tool_progress = progress;
+    self.wrapped = None;
+  }
+
   pub fn push_tool_result(&mut self, result: String, error: bool) {
+    self.tool_progress = None;
     self.tool_result = Some((result, error));
     self.wrapped = None;
   }
@@ -341,6 +353,15 @@ impl MessageItem {
           Span::styled(truncate_end(&label, max_width), label_style),
         ])]
       };
+    if let Some(progress) = &self.tool_progress
+      && self.tool_result.is_none()
+    {
+      let max_width = width.saturating_sub(2) as usize;
+      lines.push(Line::from(Span::styled(
+        format!("  {}", truncate_end(progress, max_width)),
+        Style::default().dim(),
+      )));
+    }
     for (index, group) in hunk_groups(&view.body).iter().enumerate() {
       if index > 0 {
         lines.push(Line::default());

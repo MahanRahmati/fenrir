@@ -423,6 +423,10 @@ impl Tui {
     self.messages_list.add_tool_result(id, result, error);
   }
 
+  pub fn set_tool_progress(&mut self, depth: u16, id: &str, progress: String) {
+    self.messages_list.set_tool_progress(depth, id, progress);
+  }
+
   pub fn add_subagent_token(
     &mut self,
     tool_call_id: &str,

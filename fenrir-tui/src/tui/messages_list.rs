@@ -67,6 +67,7 @@ impl MessagesList {
 
   pub fn finish_working(&mut self, duration_seconds: u64) {
     self.working = None;
+    self.clear_tool_progress();
     let message =
       MessageItem::new(finished_in(duration_seconds), Role::Duration);
     self.messages.push(message);
@@ -74,6 +75,13 @@ impl MessagesList {
 
   pub fn clear_working(&mut self) {
     self.working = None;
+    self.clear_tool_progress();
+  }
+
+  fn clear_tool_progress(&mut self) {
+    for message in &mut self.messages {
+      message.set_tool_progress(None);
+    }
   }
 
   pub fn draw(&mut self, frame: &mut Frame, area: Rect) {
@@ -313,6 +321,12 @@ impl MessagesList {
       let message =
         MessageItem::new(result, Role::ToolResult).with_error(error);
       self.messages.push(message);
+    }
+  }
+
+  pub fn set_tool_progress(&mut self, depth: u16, id: &str, progress: String) {
+    if let Some(call) = self.pending_tool_call(depth, id) {
+      call.set_tool_progress(Some(progress));
     }
   }
 

@@ -1407,6 +1407,7 @@ fn session_id_of(event: &ServerEvent) -> Option<Uuid> {
     | ServerEvent::TurnStarted { correlation, .. }
     | ServerEvent::Token { correlation, .. }
     | ServerEvent::ToolCall { correlation, .. }
+    | ServerEvent::ToolProgress { correlation, .. }
     | ServerEvent::ToolApprovalRequest { correlation, .. }
     | ServerEvent::ToolApprovalResult { correlation, .. }
     | ServerEvent::ToolResult { correlation, .. }

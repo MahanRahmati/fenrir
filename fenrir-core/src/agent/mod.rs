@@ -300,6 +300,8 @@ async fn execute_tool_calls(
         repository: context.repo,
         events: context.events,
         correlation,
+        subagent: context.subagent.clone(),
+        emit_tool_events,
         cancel: context.cancel,
         session_id: session.id,
         tool_call_id: &tool_call.id,
