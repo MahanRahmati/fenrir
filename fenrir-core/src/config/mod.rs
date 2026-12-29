@@ -72,6 +72,7 @@ pub struct ProvidersConfig {
   pub open_router: Option<OpenRouterConfig>,
   pub opencode: Option<OpencodeConfig>,
   pub zai: Option<ZaiConfig>,
+  pub stable_diffusion_cpp: Option<StableDiffusionCppConfig>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -93,6 +94,12 @@ pub struct OpencodeConfig {
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct ZaiConfig {
+  pub models: Vec<ProviderModel>,
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+pub struct StableDiffusionCppConfig {
+  pub url: Option<String>,
   pub models: Vec<ProviderModel>,
 }
 
@@ -383,6 +390,28 @@ impl Config {
       && provider.name.trim().is_empty()
     {
       bail!("providers.openai_compatible.name must not be empty");
+    }
+    if let Some(provider) = &self.providers.stable_diffusion_cpp {
+      if let Some(url) = &provider.url
+        && url.trim().is_empty()
+      {
+        bail!("providers.stable_diffusion_cpp.url must not be empty");
+      }
+      let mut names: Vec<&str> = Vec::new();
+      for model in &provider.models {
+        if model.name.trim().is_empty() {
+          bail!(
+            "providers.stable_diffusion_cpp.models names must not be empty"
+          );
+        }
+        if names.contains(&model.name.as_str()) {
+          bail!(
+            "providers.stable_diffusion_cpp.models contains duplicate name '{}'",
+            model.name
+          );
+        }
+        names.push(&model.name);
+      }
     }
     for (path, models) in [
       (

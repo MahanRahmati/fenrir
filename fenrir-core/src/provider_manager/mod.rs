@@ -17,6 +17,7 @@ use crate::provider_manager::provider::{ChatResponse, ChatStream, Provider};
 use crate::provider_manager::providers::openai_compatible::OpenAICompatibleProvider;
 use crate::provider_manager::providers::opencode::OpencodeProvider;
 use crate::provider_manager::providers::openrouter::OpenRouterProvider;
+use crate::provider_manager::providers::stable_diffusion_cpp::StableDiffusionCppProvider;
 use crate::provider_manager::providers::zai::ZaiProvider;
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -56,6 +57,13 @@ impl ProviderManager {
     }
     if let Some(provider) = setup_zai(config.clone(), secrets.zai_key, timeouts)
     {
+      providers.push(Box::new(provider));
+    }
+    if let Some(provider) = setup_stable_diffusion_cpp(
+      config.clone(),
+      secrets.stable_diffusion_cpp_key,
+      timeouts,
+    ) {
       providers.push(Box::new(provider));
     }
     let default_model = resolve_default_model(&config, &providers);
@@ -337,4 +345,22 @@ fn setup_zai(
     return None;
   }
   return Some(ZaiProvider::new(api_key, config.models, timeouts));
+}
+
+fn setup_stable_diffusion_cpp(
+  config: Config,
+  api_key: Option<String>,
+  timeouts: NetworkTimeouts,
+) -> Option<StableDiffusionCppProvider> {
+  let config = config.providers.stable_diffusion_cpp?;
+  let url = config.url.as_ref()?;
+  if config.models.is_empty() {
+    return None;
+  }
+  return Some(StableDiffusionCppProvider::new(
+    url.clone(),
+    api_key,
+    config.models,
+    timeouts,
+  ));
 }

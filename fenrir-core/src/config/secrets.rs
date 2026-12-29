@@ -9,6 +9,7 @@ const OPENAI_COMPATIBLE_API_KEY: &str = "OPENAI_COMPATIBLE_API_KEY";
 const OPENROUTER_API_KEY: &str = "OPENROUTER_API_KEY";
 const OPENCODE_API_KEY: &str = "OPENCODE_API_KEY";
 const ZAI_API_KEY: &str = "ZAI_API_KEY";
+const STABLE_DIFFUSION_CPP_API_KEY: &str = "STABLE_DIFFUSION_CPP_API_KEY";
 
 #[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
@@ -17,6 +18,7 @@ pub struct Secrets {
   pub open_router_key: Option<String>,
   pub opencode_key: Option<String>,
   pub zai_key: Option<String>,
+  pub stable_diffusion_cpp_key: Option<String>,
 }
 
 impl Secrets {
@@ -41,6 +43,10 @@ impl Secrets {
     override_key(&mut self.open_router_key, lookup(OPENROUTER_API_KEY));
     override_key(&mut self.opencode_key, lookup(OPENCODE_API_KEY));
     override_key(&mut self.zai_key, lookup(ZAI_API_KEY));
+    override_key(
+      &mut self.stable_diffusion_cpp_key,
+      lookup(STABLE_DIFFUSION_CPP_API_KEY),
+    );
   }
 
   pub(crate) async fn load_from_path(secrets_path: PathBuf) -> Result<Secrets> {
