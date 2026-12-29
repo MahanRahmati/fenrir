@@ -1,9 +1,13 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use tokio::sync::mpsc;
 
+use crate::engine::protocol::{ServerEvent, SessionEvent};
 use crate::files::operations::{create_directory_all, write_bytes};
-use crate::provider_manager::{ImageFormat, ImageRequest};
+use crate::provider_manager::{
+  ImageFormat, ImageProgress, ImageProgressReporter, ImageRequest,
+};
 use crate::tool_manager::helpers::{get_optional_param, get_param};
 use crate::tool_manager::tool::{Tool, ToolContext, ToolParams};
 use crate::utils::path::{
@@ -102,11 +106,39 @@ impl Tool for GenerateImageTool {
       batch_count: Some(1),
       output_format: Some(ImageFormat::Png),
     };
-    let images = context
+    let (progress_reporter, forwarder) = if context.emit_tool_events {
+      let (sender, mut receiver) = mpsc::unbounded_channel::<ImageProgress>();
+      let events = context.events.clone();
+      let correlation = context.correlation;
+      let tool_call_id = context.tool_call_id.to_string();
+      let subagent = context.subagent.clone();
+      let forwarder = tokio::spawn(async move {
+        while let Some(progress) = receiver.recv().await {
+          let _ = events
+            .send(SessionEvent::Event(ServerEvent::ToolProgress {
+              correlation,
+              id: tool_call_id.clone(),
+              message: progress.label(),
+              subagent: subagent.clone(),
+            }))
+            .await;
+        }
+      });
+      let reporter = ImageProgressReporter::new(sender);
+      reporter.report(ImageProgress::generating());
+      (Some(reporter), Some(forwarder))
+    } else {
+      (None, None)
+    };
+    let generated = context
       .provider_manager
-      .generate_image(&model, &request)
-      .await
-      .context("Failed to generate image")?;
+      .generate_image(&model, &request, progress_reporter.as_ref())
+      .await;
+    drop(progress_reporter);
+    if let Some(forwarder) = forwarder {
+      let _ = forwarder.await;
+    }
+    let images = generated.context("Failed to generate image")?;
     let Some(image) = images.into_iter().next() else {
       bail!("Image generation returned no images");
     };

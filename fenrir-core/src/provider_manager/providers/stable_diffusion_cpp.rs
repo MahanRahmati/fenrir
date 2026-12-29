@@ -11,7 +11,7 @@ use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
   Capability, ChatResponse, ChatStream, GeneratedImage, ImageFormat,
-  ImageRequest, Model, Provider,
+  ImageProgress, ImageProgressReporter, ImageRequest, Model, Provider,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -107,7 +107,12 @@ impl StableDiffusionCppProvider {
     return Ok(response.id);
   }
 
-  async fn wait_for_job(&self, job_id: &str) -> Result<JobStatus> {
+  async fn wait_for_job(
+    &self,
+    job_id: &str,
+    progress: Option<&ImageProgressReporter>,
+  ) -> Result<JobStatus> {
+    let mut last_progress = None;
     loop {
       let endpoint = format!("/sdcpp/v1/jobs/{job_id}");
       let job: JobStatus = self
@@ -127,6 +132,15 @@ impl StableDiffusionCppProvider {
           bail!("Image generation was cancelled: {}", error.message);
         }
         _ => {}
+      }
+
+      if let Some(reporter) = progress {
+        let current = job.progress_label();
+        let label = current.label();
+        if last_progress.as_deref() != Some(label.as_str()) {
+          reporter.report(current);
+          last_progress = Some(label);
+        }
       }
 
       tokio::time::sleep(POLL_INTERVAL).await;
@@ -181,6 +195,7 @@ impl Provider for StableDiffusionCppProvider {
     &self,
     model: &str,
     request: &ImageRequest,
+    progress: Option<&ImageProgressReporter>,
   ) -> Result<Vec<GeneratedImage>> {
     if request.prompt.trim().is_empty() {
       bail!("Image prompt must not be empty");
@@ -212,7 +227,7 @@ impl Provider for StableDiffusionCppProvider {
       model: selection_request,
     };
     let job_id = self.submit_job(&body).await?;
-    let job = self.wait_for_job(&job_id).await?;
+    let job = self.wait_for_job(&job_id, progress).await?;
     let Some(result) = job.result else {
       bail!("Image generation job '{job_id}' finished without a result");
     };
@@ -262,9 +277,50 @@ struct JobSubmission {
 struct JobStatus {
   status: String,
   #[serde(default)]
+  queue_position: Option<u32>,
+  #[serde(default)]
+  progress: Option<JobProgress>,
+  #[serde(default)]
   result: Option<JobResult>,
   #[serde(default)]
   error: Option<JobError>,
+}
+
+#[derive(Deserialize)]
+struct JobProgress {
+  #[serde(default)]
+  stage: String,
+  #[serde(default)]
+  detail: String,
+  #[serde(default)]
+  completed: Option<u64>,
+  #[serde(default)]
+  total: Option<u64>,
+  #[serde(default)]
+  unit: Option<String>,
+}
+
+impl JobStatus {
+  fn progress_label(&self) -> ImageProgress {
+    return match &self.progress {
+      Some(progress) => ImageProgress {
+        stage: progress.stage.clone(),
+        detail: progress.detail.clone(),
+        completed: progress.completed,
+        total: progress.total,
+        unit: progress.unit.clone(),
+        queue_position: self.queue_position,
+      },
+      None => ImageProgress {
+        stage: self.status.clone(),
+        detail: String::new(),
+        completed: None,
+        total: None,
+        unit: None,
+        queue_position: self.queue_position,
+      },
+    };
+  }
 }
 
 #[derive(Deserialize)]

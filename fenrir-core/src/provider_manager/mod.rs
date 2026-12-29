@@ -10,6 +10,8 @@ pub use crate::provider_manager::provider::Capability;
 pub use crate::provider_manager::provider::ChatUsage;
 pub use crate::provider_manager::provider::GeneratedImage;
 pub use crate::provider_manager::provider::ImageFormat;
+pub use crate::provider_manager::provider::ImageProgress;
+pub use crate::provider_manager::provider::ImageProgressReporter;
 pub use crate::provider_manager::provider::ImageRequest;
 pub use crate::provider_manager::provider::Model;
 pub use crate::provider_manager::provider::ToolCall;
@@ -116,10 +118,11 @@ impl ProviderManager {
     &self,
     model: &Model,
     request: &ImageRequest,
+    progress: Option<&ImageProgressReporter>,
   ) -> Result<Vec<GeneratedImage>> {
     return self
       .get_image_provider(model)?
-      .generate_image(&model.name, request)
+      .generate_image(&model.name, request, progress)
       .await;
   }
 

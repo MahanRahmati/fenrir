@@ -6,8 +6,8 @@ use futures::{StreamExt, future};
 use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
-  Capability, ChatResponse, ChatStream, GeneratedImage, ImageRequest, Model,
-  Provider,
+  Capability, ChatResponse, ChatStream, GeneratedImage, ImageProgressReporter,
+  ImageRequest, Model, Provider,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ImageGenerationResponse,
@@ -167,6 +167,7 @@ impl Provider for OpenAICompatibleProvider {
     &self,
     model: &str,
     request: &ImageRequest,
+    _progress: Option<&ImageProgressReporter>,
   ) -> Result<Vec<GeneratedImage>> {
     if request.prompt.trim().is_empty() {
       bail!("Image prompt must not be empty");

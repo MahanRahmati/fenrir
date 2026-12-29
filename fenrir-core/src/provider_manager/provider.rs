@@ -3,6 +3,7 @@ use std::pin::Pin;
 use anyhow::{Result, bail};
 use futures::Stream;
 use serde::{Deserialize, Serialize};
+use tokio::sync::mpsc;
 
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -83,6 +84,76 @@ pub struct GeneratedImage {
   pub format: ImageFormat,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageProgress {
+  pub stage: String,
+  pub detail: String,
+  pub completed: Option<u64>,
+  pub total: Option<u64>,
+  pub unit: Option<String>,
+  pub queue_position: Option<u32>,
+}
+
+impl ImageProgress {
+  pub fn generating() -> Self {
+    return Self {
+      stage: "generating image".to_string(),
+      detail: String::new(),
+      completed: None,
+      total: None,
+      unit: None,
+      queue_position: None,
+    };
+  }
+
+  pub fn label(&self) -> String {
+    let mut label = self.stage.trim().replace('_', " ");
+    if let Some(first) = label.get_mut(0..1) {
+      first.make_ascii_uppercase();
+    }
+    if let Some(position) = self.queue_position.filter(|position| *position > 0)
+    {
+      label = format!("{label} (position {position})");
+    }
+    let progress = match (self.completed, self.total) {
+      (Some(completed), Some(total)) => Some(format!("{completed}/{total}")),
+      (Some(completed), None) => Some(completed.to_string()),
+      _ => None,
+    };
+    if let Some(progress) = progress {
+      label = format!("{label} {progress}");
+      if let Some(unit) = self
+        .unit
+        .as_deref()
+        .map(str::trim)
+        .filter(|unit| !unit.is_empty())
+      {
+        label = format!("{label} {unit}");
+      }
+    }
+    let detail = self.detail.trim().replace('_', " ");
+    if !detail.is_empty() {
+      label = format!("{label} {detail}");
+    }
+    return label;
+  }
+}
+
+#[derive(Clone)]
+pub struct ImageProgressReporter {
+  sender: mpsc::UnboundedSender<ImageProgress>,
+}
+
+impl ImageProgressReporter {
+  pub fn new(sender: mpsc::UnboundedSender<ImageProgress>) -> Self {
+    return Self { sender };
+  }
+
+  pub fn report(&self, progress: ImageProgress) {
+    let _ = self.sender.send(progress);
+  }
+}
+
 pub struct ToolCall {
   pub id: String,
   pub name: String,
@@ -144,6 +215,7 @@ pub trait Provider: Send + Sync {
     &self,
     model: &str,
     request: &ImageRequest,
+    progress: Option<&ImageProgressReporter>,
   ) -> Result<Vec<GeneratedImage>>;
   async fn unload_model(&self, model: &str) -> Result<()>;
 }

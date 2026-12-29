@@ -6,8 +6,8 @@ use futures::{StreamExt, future};
 use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
-  Capability, ChatResponse, ChatStream, GeneratedImage, ImageRequest, Model,
-  Provider,
+  Capability, ChatResponse, ChatStream, GeneratedImage, ImageProgressReporter,
+  ImageRequest, Model, Provider,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ModelsResponse, build_headers,
@@ -157,6 +157,7 @@ impl Provider for ZaiProvider {
     &self,
     _model: &str,
     _request: &ImageRequest,
+    _progress: Option<&ImageProgressReporter>,
   ) -> Result<Vec<GeneratedImage>> {
     bail!(
       "Provider '{}' does not support image generation",
