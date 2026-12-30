@@ -1,7 +1,6 @@
 mod browser;
 mod control_keyboard;
 mod date_time;
-mod ddg;
 mod find_file;
 mod find_text;
 mod generate_image;
@@ -21,16 +20,17 @@ mod subagent;
 mod todo_list;
 mod weather;
 mod web_fetch;
+mod web_search;
 
 use crate::tool_manager::{
   BROWSER_TOOL_NAME, CONTROL_KEYBOARD_TOOL_NAME, DATE_TIME_TOOL_NAME,
-  DDG_TOOL_NAME, FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME,
-  GENERATE_IMAGE_TOOL_NAME, GIT_TOOL_NAME, GOAL_CHECK_TOOL_NAME,
-  LIST_DIRECTORIES_TOOL_NAME, MUSIC_TOOL_NAME, NOTIFY_TOOL_NAME,
-  PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME, PROJECT_CONTEXT_TOOL_NAME,
-  READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME, SHELL_TOOL_NAME, SKILL_TOOL_NAME,
-  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME, ToolPreview, ToolPreviewLine,
-  WEATHER_TOOL_NAME, WEB_FETCH_TOOL_NAME,
+  FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME, GENERATE_IMAGE_TOOL_NAME,
+  GIT_TOOL_NAME, GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME,
+  MUSIC_TOOL_NAME, NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME,
+  PROJECT_CONTEXT_TOOL_NAME, READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME,
+  SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
+  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME, WEB_FETCH_TOOL_NAME,
+  WEB_SEARCH_TOOL_NAME,
 };
 
 pub const TOOL_CALL_ICON: &str = "●";
@@ -63,7 +63,6 @@ pub fn tool_call_view(
     BROWSER_TOOL_NAME => browser::view(arguments),
     CONTROL_KEYBOARD_TOOL_NAME => control_keyboard::view(arguments),
     DATE_TIME_TOOL_NAME => date_time::view(arguments),
-    DDG_TOOL_NAME => ddg::view(arguments),
     FIND_FILE_TOOL_NAME => find_file::view(arguments),
     FIND_TEXT_TOOL_NAME => find_text::view(arguments),
     GENERATE_IMAGE_TOOL_NAME => generate_image::view(arguments),
@@ -83,6 +82,7 @@ pub fn tool_call_view(
     TODO_LIST_TOOL_NAME => todo_list::view(arguments),
     WEATHER_TOOL_NAME => weather::view(arguments),
     WEB_FETCH_TOOL_NAME => web_fetch::view(arguments),
+    WEB_SEARCH_TOOL_NAME => web_search::view(arguments),
     _ => {
       return ToolCallView {
         icon: TOOL_CALL_ICON,
@@ -112,7 +112,6 @@ pub fn tool_result_label(
   return match name {
     BROWSER_TOOL_NAME => browser::result_label(view, result),
     DATE_TIME_TOOL_NAME => date_time::result_label(view, result),
-    DDG_TOOL_NAME => ddg::result_label(view, result),
     FIND_FILE_TOOL_NAME => find_file::result_label(view, result),
     FIND_TEXT_TOOL_NAME => find_text::result_label(view, result),
     GENERATE_IMAGE_TOOL_NAME => generate_image::result_label(view, result),
@@ -120,6 +119,7 @@ pub fn tool_result_label(
     READ_FILE_TOOL_NAME => read_file::result_label(view, result),
     SCREENSHOT_TOOL_NAME => screenshot::result_label(view, result),
     WEATHER_TOOL_NAME => weather::result_label(view, result),
+    WEB_SEARCH_TOOL_NAME => web_search::result_label(view, result),
     _ => None,
   };
 }

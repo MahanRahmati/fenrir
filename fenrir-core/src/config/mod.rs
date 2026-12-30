@@ -21,6 +21,7 @@ pub struct Config {
   pub compaction: CompactionConfig,
   pub subagent: SubagentConfig,
   pub server: ServerConfig,
+  pub web_search: WebSearchConfig,
   pub network: NetworkConfig,
   pub shell: ShellConfig,
 }
@@ -129,7 +130,7 @@ pub struct PermissionsConfig {
   pub control_keyboard: bool,
   pub music: bool,
   pub browser: bool,
-  pub ddg: bool,
+  pub web_search: bool,
   pub web_fetch: bool,
   pub plan: bool,
   pub goal_check: bool,
@@ -156,7 +157,7 @@ impl Default for PermissionsConfig {
       control_keyboard: true,
       music: true,
       browser: true,
-      ddg: true,
+      web_search: true,
       web_fetch: true,
       plan: true,
       goal_check: true,
@@ -253,6 +254,20 @@ impl Default for ServerConfig {
     return Self {
       host: "127.0.0.1".to_string(),
       port: 12345,
+    };
+  }
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct WebSearchConfig {
+  pub base_url: String,
+}
+
+impl Default for WebSearchConfig {
+  fn default() -> Self {
+    return Self {
+      base_url: String::new(),
     };
   }
 }
@@ -383,6 +398,17 @@ impl Config {
     }
     if self.server.host.trim().is_empty() {
       bail!("server.host must not be empty");
+    }
+    let base_url = self.web_search.base_url.trim();
+    if !base_url.is_empty() {
+      let url = reqwest::Url::parse(base_url)
+        .context("web_search.base_url must be a valid URL")?;
+      if !matches!(url.scheme(), "http" | "https") {
+        bail!("web_search.base_url must use http or https");
+      }
+      if url.host_str().is_none() {
+        bail!("web_search.base_url must include a host");
+      }
     }
     if self.shell.timeout_seconds == 0 {
       bail!("shell.timeout_seconds must be greater than 0");

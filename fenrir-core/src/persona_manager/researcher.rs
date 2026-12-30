@@ -21,6 +21,7 @@ pub const RESEARCHER_PERSONA: Persona = Persona::new(
     "notify",
     "browser",
     "web_fetch",
+    "web_search",
     "weather",
     "subagent",
     "plan",

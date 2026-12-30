@@ -8,7 +8,8 @@ use crate::hook_manager::hook::{
 };
 use crate::session_manager::{ToolApprovalRequest, ToolApprovalStatus};
 use crate::tool_manager::{
-  SHELL_TOOL_NAME, approval_message, denied_reason, is_allowed,
+  SHELL_TOOL_NAME, WEB_SEARCH_TOOL_NAME, approval_message, denied_reason,
+  is_allowed, web_search_approval_message,
 };
 use crate::utils::path::is_path_within;
 use crate::vlog;
@@ -58,6 +59,8 @@ impl PreToolHook for ToolApprovalHook {
 
     let message = if tool_call.name == SHELL_TOOL_NAME {
       approval_message(tool_call.params)
+    } else if tool_call.name == WEB_SEARCH_TOOL_NAME {
+      web_search_approval_message(tool_call.params)
     } else {
       let Some(is_read_only) = tool_call.is_read_only else {
         return HookDecision::Allow;

@@ -2,7 +2,6 @@ mod browser;
 mod cache;
 mod control_keyboard;
 mod datetime;
-mod ddg;
 mod find_file;
 mod find_text;
 mod generate_image;
@@ -25,6 +24,7 @@ mod todo_list;
 pub mod tool;
 mod weather;
 mod web_fetch;
+mod web_search;
 
 use std::time::Duration;
 
@@ -40,8 +40,6 @@ pub use crate::tool_manager::control_keyboard::CONTROL_KEYBOARD_TOOL_NAME;
 use crate::tool_manager::control_keyboard::ControlKeyboardTool;
 pub use crate::tool_manager::datetime::DATE_TIME_TOOL_NAME;
 use crate::tool_manager::datetime::DateTimeTool;
-pub use crate::tool_manager::ddg::DDG_TOOL_NAME;
-use crate::tool_manager::ddg::DdgTool;
 pub use crate::tool_manager::find_file::FIND_FILE_TOOL_NAME;
 use crate::tool_manager::find_file::FindFileTool;
 pub use crate::tool_manager::find_text::FIND_TEXT_TOOL_NAME;
@@ -89,6 +87,10 @@ pub use crate::tool_manager::weather::WEATHER_TOOL_NAME;
 use crate::tool_manager::weather::WeatherTool;
 pub use crate::tool_manager::web_fetch::WEB_FETCH_TOOL_NAME;
 use crate::tool_manager::web_fetch::WebFetchTool;
+use crate::tool_manager::web_search::WebSearchTool;
+pub use crate::tool_manager::web_search::{
+  WEB_SEARCH_TOOL_NAME, approval_message as web_search_approval_message,
+};
 
 pub struct ToolManager {
   tools: Vec<Box<dyn Tool>>,
@@ -143,11 +145,15 @@ impl ToolManager {
     if config.permissions.browser {
       tools.push(Box::new(BrowserTool));
     }
-    if config.permissions.ddg {
-      tools.push(Box::new(DdgTool::new()));
-    }
     if config.permissions.web_fetch {
       tools.push(Box::new(WebFetchTool));
+    }
+    if config.permissions.web_search
+      && !config.web_search.base_url.trim().is_empty()
+    {
+      tools.push(Box::new(WebSearchTool::new(
+        config.web_search.base_url.trim().to_string(),
+      )));
     }
     if config.permissions.todo_list {
       tools.push(Box::new(TodoListTool));
