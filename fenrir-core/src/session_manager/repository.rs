@@ -265,14 +265,14 @@ impl SessionRepository {
     } else {
       serde_json::from_str(&model).ok()
     };
-    let cwd: String = row.get(7).unwrap_or_default();
-    let cwd = if cwd.is_empty() { String::new() } else { cwd };
-    let image_model: String = row.get(8).unwrap_or_default();
+    let image_model: String = row.get(7).unwrap_or_default();
     let image_model = if image_model.is_empty() {
       None
     } else {
       serde_json::from_str(&image_model).ok()
     };
+    let cwd: String = row.get(8).unwrap_or_default();
+    let cwd = if cwd.is_empty() { String::new() } else { cwd };
 
     let mut messages_rows = self
       .db
