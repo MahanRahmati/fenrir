@@ -11,9 +11,9 @@ use crate::provider_manager::provider::{
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ImageGenerationResponse,
-  ModelsResponse, UnloadModelRequest, build_headers, build_image_request,
-  build_request, parse_context_window, parse_image_response, parse_response,
-  parse_sse_chunk,
+  ModelsResponse, UnloadModelRequest, build_headers, build_image_edit_form,
+  build_image_request, build_request, parse_context_window,
+  parse_image_response, parse_response, parse_sse_chunk,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -172,16 +172,33 @@ impl Provider for OpenAICompatibleProvider {
     if request.prompt.trim().is_empty() {
       bail!("Image prompt must not be empty");
     }
-    let body = build_image_request(model, request);
     let headers = self.build_headers();
+    let response: ImageGenerationResponse = if request
+      .reference_images
+      .is_empty()
+    {
+      let body = build_image_request(model, request);
 
-    vlog!("Sending image generation request to open ai compatible server");
+      vlog!("Sending image generation request to open ai compatible server");
 
-    let response: ImageGenerationResponse = self
-      .client
-      .post(&body, "/v1/images/generations", headers)
-      .await
-      .context("Failed to generate image")?;
+      self
+        .client
+        .post(&body, "/v1/images/generations", headers)
+        .await
+        .context("Failed to generate image")?
+    } else {
+      let form = build_image_edit_form(model, request)?;
+
+      vlog!(
+        "Sending image generation request with reference images to open ai compatible server"
+      );
+
+      self
+        .client
+        .post_multipart(form, "/v1/images/edits", headers)
+        .await
+        .context("Failed to generate image from reference images")?
+    };
 
     return parse_image_response(response, &self.client, request.output_format)
       .await;

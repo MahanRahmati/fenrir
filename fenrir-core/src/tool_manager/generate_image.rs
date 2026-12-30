@@ -1,12 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use tokio::sync::mpsc;
 
 use crate::engine::protocol::{ServerEvent, SessionEvent};
-use crate::files::operations::{create_directory_all, write_bytes};
+use crate::files::operations::{create_directory_all, read_bytes, write_bytes};
 use crate::provider_manager::{
-  ImageFormat, ImageProgress, ImageProgressReporter, ImageRequest,
+  ImageFormat, ImageInput, ImageProgress, ImageProgressReporter, ImageRequest,
 };
 use crate::tool_manager::helpers::{get_optional_param, get_param};
 use crate::tool_manager::tool::{Tool, ToolContext, ToolParams};
@@ -26,7 +26,7 @@ impl Tool for GenerateImageTool {
   }
 
   fn description(&self) -> &str {
-    return "Generate a new image and save it to a file.";
+    return "Generate an image or edit an existing one and save it to a file.";
   }
 
   fn parameters(&self) -> serde_json::Value {
@@ -44,6 +44,13 @@ impl Tool for GenerateImageTool {
         "height": {
           "type": "integer",
           "description": "Image height in pixels"
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths to existing PNG, JPEG, or WebP images to use as visual references"
         },
         "path": {
           "type": "string",
@@ -82,6 +89,9 @@ impl Tool for GenerateImageTool {
       get_optional_param::<String>(&params, GENERATE_IMAGE_TOOL_NAME, "path")
         .filter(|path| !path.trim().is_empty());
     let destination = resolve_destination(requested, context.cwd)?;
+    let reference_paths = parse_reference_paths(&params)?;
+    let reference_images =
+      load_reference_images(reference_paths, context.cwd).await?;
 
     let Some(model) = context
       .image_model
@@ -105,6 +115,7 @@ impl Tool for GenerateImageTool {
       height,
       batch_count: Some(1),
       output_format: Some(ImageFormat::Png),
+      reference_images,
     };
     let (progress_reporter, forwarder) = if context.emit_tool_events {
       let (sender, mut receiver) = mpsc::unbounded_channel::<ImageProgress>();
@@ -138,7 +149,8 @@ impl Tool for GenerateImageTool {
     if let Some(forwarder) = forwarder {
       let _ = forwarder.await;
     }
-    let images = generated.context("Failed to generate image")?;
+    let images = generated
+      .map_err(|error| anyhow!("Failed to generate image: {error:#}"))?;
     let Some(image) = images.into_iter().next() else {
       bail!("Image generation returned no images");
     };
@@ -146,6 +158,59 @@ impl Tool for GenerateImageTool {
     let path = destination.to_string_lossy();
     return Ok(format!("Image saved to {path}"));
   }
+}
+
+fn parse_reference_paths(params: &ToolParams) -> Result<Vec<String>> {
+  let Some(raw) = params.get("reference_images") else {
+    return Ok(Vec::new());
+  };
+  let paths: Vec<String> = serde_json::from_str(raw).context(
+    "Parameter 'reference_images' for generate_image must be an array of image paths",
+  )?;
+  if paths.iter().any(|path| path.trim().is_empty()) {
+    bail!(
+      "Parameter 'reference_images' for generate_image must not contain empty paths"
+    );
+  }
+  return Ok(paths);
+}
+
+async fn load_reference_images(
+  paths: Vec<String>,
+  cwd: &str,
+) -> Result<Vec<ImageInput>> {
+  let mut images = Vec::with_capacity(paths.len());
+  for path in paths {
+    let resolved = resolve_path(&path, Path::new(cwd));
+    let Some(media_type) = image_media_type(&resolved) else {
+      bail!("Reference image '{path}' must be a PNG, JPEG, or WebP file");
+    };
+    let bytes = read_bytes(&resolved.to_string_lossy())
+      .await
+      .context(format!("Cannot read reference image '{path}'"))?;
+    if bytes.is_empty() {
+      bail!("Reference image '{path}' is empty");
+    }
+    let Some(file_name) = resolved.file_name() else {
+      bail!("Reference image '{path}' has no file name");
+    };
+    images.push(ImageInput {
+      bytes,
+      media_type: media_type.to_string(),
+      file_name: file_name.to_string_lossy().to_string(),
+    });
+  }
+  return Ok(images);
+}
+
+fn image_media_type(path: &Path) -> Option<&'static str> {
+  let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+  return match extension.as_str() {
+    "png" => Some("image/png"),
+    "jpg" | "jpeg" => Some("image/jpeg"),
+    "webp" => Some("image/webp"),
+    _ => None,
+  };
 }
 
 fn resolve_destination(

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow, bail};
+use reqwest::multipart::{Form, Part};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -251,6 +252,35 @@ pub fn build_image_request(
     size,
     output_format: request.output_format.map(|f| f.as_str().to_string()),
   };
+}
+
+pub fn build_image_edit_form(
+  model: &str,
+  request: &ImageRequest,
+) -> Result<Form> {
+  let mut form = Form::new()
+    .text("model", model.to_string())
+    .text("prompt", request.prompt.clone());
+  if let Some(n) = request.batch_count {
+    form = form.text("n", n.to_string());
+  }
+  if let (Some(width), Some(height)) = (request.width, request.height) {
+    form = form.text("size", format!("{width}x{height}"));
+  }
+  if let Some(format) = request.output_format {
+    form = form.text("output_format", format.as_str().to_string());
+  }
+  for image in &request.reference_images {
+    let part = Part::bytes(image.bytes.clone())
+      .file_name(image.file_name.clone())
+      .mime_str(&image.media_type)
+      .context(format!(
+        "Invalid reference image media type '{}'",
+        image.media_type
+      ))?;
+    form = form.part("image[]", part);
+  }
+  return Ok(form);
 }
 
 pub async fn parse_image_response(

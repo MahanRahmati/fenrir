@@ -8,6 +8,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use jiff::Timestamp;
 use reqwest::header::HeaderMap;
+use reqwest::multipart::Form;
 use reqwest::{Client, RequestBuilder, Response};
 use serde::Serialize;
 use tokio::time;
@@ -127,6 +128,43 @@ impl HttpClient {
     vlog!("Sending POST request to: {}", full_url);
 
     let request_builder = self.client.post(&full_url).json(body);
+    let request_builder = self.apply_timeout(request_builder);
+    let request_builder = Self::apply_headers(request_builder, headers);
+
+    let response = request_builder
+      .send()
+      .await
+      .map_err(NetworkError::Transport)
+      .context(format!("Failed to send request to '{full_url}'"))?;
+    let response = Self::ensure_success(response).await?;
+
+    let parsed_response = response
+      .json::<T>()
+      .await
+      .context("Failed to decode response")?;
+
+    return Ok(parsed_response);
+  }
+
+  pub async fn post_multipart<T>(
+    &self,
+    form: Form,
+    endpoint: &str,
+    headers: Option<HashMap<String, String>>,
+  ) -> Result<T>
+  where
+    T: serde::de::DeserializeOwned,
+  {
+    let full_url = self.url_builder(endpoint);
+    vlog!("Sending multipart POST request to: {}", full_url);
+
+    let headers = headers.map(|headers| {
+      headers
+        .into_iter()
+        .filter(|(key, _)| !key.eq_ignore_ascii_case("content-type"))
+        .collect()
+    });
+    let request_builder = self.client.post(&full_url).multipart(form);
     let request_builder = self.apply_timeout(request_builder);
     let request_builder = Self::apply_headers(request_builder, headers);
 

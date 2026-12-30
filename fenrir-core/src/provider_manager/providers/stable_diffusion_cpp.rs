@@ -74,6 +74,7 @@ impl StableDiffusionCppProvider {
     &self,
     model: &Model,
     recipes: &[Recipe],
+    has_reference_images: bool,
   ) -> Result<ModelSelection> {
     let Some(recipe) = recipes.iter().find(|recipe| recipe.id == model.name)
     else {
@@ -82,6 +83,18 @@ impl StableDiffusionCppProvider {
         model.name
       );
     };
+    if has_reference_images
+      && !recipe
+        .effective_features
+        .get("ref_images")
+        .copied()
+        .unwrap_or(false)
+    {
+      bail!(
+        "Recipe '{}' does not support reference images (ref_images)",
+        model.name
+      );
+    }
     return Ok(ModelSelection {
       recipe: recipe.id.clone(),
       models: recipe.models.clone(),
@@ -210,12 +223,27 @@ impl Provider for StableDiffusionCppProvider {
       );
     };
     let recipes = self.fetch_recipes().await?;
-    let selection = self.resolve_model(configured, &recipes)?;
+    let selection = self.resolve_model(
+      configured,
+      &recipes,
+      !request.reference_images.is_empty(),
+    )?;
     let selection_request = if self.needs_selection(&selection).await? {
       Some(selection)
     } else {
       None
     };
+    let ref_images = request
+      .reference_images
+      .iter()
+      .map(|image| {
+        format!(
+          "data:{};base64,{}",
+          image.media_type,
+          STANDARD.encode(&image.bytes)
+        )
+      })
+      .collect();
     let body = NativeImageRequest {
       prompt: request.prompt.clone(),
       width: request.width,
@@ -224,6 +252,7 @@ impl Provider for StableDiffusionCppProvider {
       output_format: request
         .output_format
         .map(|format| format.as_str().to_string()),
+      ref_images,
       model: selection_request,
     };
     let job_id = self.submit_job(&body).await?;
@@ -264,6 +293,8 @@ struct NativeImageRequest {
   batch_count: Option<u32>,
   #[serde(skip_serializing_if = "Option::is_none")]
   output_format: Option<String>,
+  #[serde(skip_serializing_if = "Vec::is_empty")]
+  ref_images: Vec<String>,
   #[serde(skip_serializing_if = "Option::is_none")]
   model: Option<ModelSelection>,
 }
@@ -353,6 +384,8 @@ struct Recipe {
   id: String,
   #[serde(default)]
   models: HashMap<String, String>,
+  #[serde(default)]
+  effective_features: HashMap<String, bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

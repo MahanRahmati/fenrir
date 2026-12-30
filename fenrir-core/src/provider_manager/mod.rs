@@ -10,6 +10,7 @@ pub use crate::provider_manager::provider::Capability;
 pub use crate::provider_manager::provider::ChatUsage;
 pub use crate::provider_manager::provider::GeneratedImage;
 pub use crate::provider_manager::provider::ImageFormat;
+pub use crate::provider_manager::provider::ImageInput;
 pub use crate::provider_manager::provider::ImageProgress;
 pub use crate::provider_manager::provider::ImageProgressReporter;
 pub use crate::provider_manager::provider::ImageRequest;

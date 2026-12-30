@@ -69,6 +69,13 @@ impl ImageFormat {
   }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageInput {
+  pub bytes: Vec<u8>,
+  pub media_type: String,
+  pub file_name: String,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ImageRequest {
   pub prompt: String,
@@ -76,6 +83,7 @@ pub struct ImageRequest {
   pub height: Option<u32>,
   pub batch_count: Option<u32>,
   pub output_format: Option<ImageFormat>,
+  pub reference_images: Vec<ImageInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
