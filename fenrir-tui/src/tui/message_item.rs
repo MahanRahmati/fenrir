@@ -433,14 +433,15 @@ impl MessageItem {
 
 fn preview_line(line: &ToolPreviewLine, number_width: usize) -> Line<'static> {
   let mut spans = vec![Span::raw("  ")];
+  let line_style = match line.kind {
+    ToolPreviewLineKind::Added => Style::default().fg(Color::Green),
+    ToolPreviewLineKind::Removed => Style::default().fg(Color::Red),
+    _ => Style::default(),
+  };
 
   let marker = match line.kind {
-    ToolPreviewLineKind::Added => {
-      Some(("+", Style::default().fg(Color::Green)))
-    }
-    ToolPreviewLineKind::Removed => {
-      Some(("-", Style::default().fg(Color::Red)))
-    }
+    ToolPreviewLineKind::Added => Some(("+", line_style)),
+    ToolPreviewLineKind::Removed => Some(("-", line_style)),
     ToolPreviewLineKind::Context => Some((" ", Style::default())),
     _ => None,
   };
@@ -460,10 +461,15 @@ fn preview_line(line: &ToolPreviewLine, number_width: usize) -> Line<'static> {
       format!("{number:>number_width$} "),
       number_style,
     ));
-    spans.push(Span::styled("│ ", Style::default().dim()));
+    let separator_style = match line.kind {
+      ToolPreviewLineKind::Added | ToolPreviewLineKind::Removed => line_style,
+      _ => Style::default().dim(),
+    };
+    spans.push(Span::styled("│ ", separator_style));
   }
 
   let text_style = match line.kind {
+    ToolPreviewLineKind::Added | ToolPreviewLineKind::Removed => line_style,
     ToolPreviewLineKind::Warning => Style::default().fg(Color::Yellow),
     ToolPreviewLineKind::Header | ToolPreviewLineKind::Hunk => {
       Style::default().dim()
