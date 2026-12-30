@@ -18,6 +18,10 @@ pub fn view(
   }
   let patch = params.get("patch")?;
   let header = patch.lines().next()?;
+  let header = match header.split_once(':') {
+    Some((name, _)) => name.trim_end(),
+    None => header,
+  };
   let label = match header {
     UPDATE_HEADER => {
       let summary = preview

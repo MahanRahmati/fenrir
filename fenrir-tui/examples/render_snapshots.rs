@@ -258,7 +258,7 @@ fn fill_conversation(tui: &mut Tui) {
   );
   tui.add_tool_result(
     "call-1".to_string(),
-    "Successfully updated 'fenrir-tui/src/tui/sessions_sidebar.rs'".to_string(),
+    "Updated 'fenrir-tui/src/tui/sessions_sidebar.rs'".to_string(),
     false,
   );
   tui.add_tool_call(
@@ -449,7 +449,7 @@ fn message_spacing_scenario() -> Scenario {
   );
   scenario.tui.add_tool_result(
     "call-spacing".to_string(),
-    "Successfully updated 'fenrir-tui/src/tui/sessions_sidebar.rs'".to_string(),
+    "Updated 'fenrir-tui/src/tui/sessions_sidebar.rs'".to_string(),
     false,
   );
   scenario

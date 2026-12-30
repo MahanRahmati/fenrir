@@ -1,3 +1,4 @@
+use std::fmt::Write;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
@@ -14,6 +15,10 @@ use crate::tool_manager::preview::{
 use crate::tool_manager::tool::{Tool, ToolContext, ToolParams};
 
 const PREVIEW_CONTEXT_RADIUS: usize = 3;
+const MAX_SNIPPET_CHARS: usize = 120;
+const MAX_SHOWN_MATCHES: usize = 5;
+const MAX_HINT_LINES: usize = 12;
+const HINT_CONTEXT_BEFORE: usize = 3;
 
 pub const PATCH_FILE_TOOL_NAME: &str = "patch_file";
 
@@ -30,15 +35,22 @@ enum HunkLine {
   Added(String),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Hunk {
+  anchor: Option<String>,
+  lines: Vec<HunkLine>,
+}
+
+#[derive(Clone)]
+struct SourceLine {
+  text: String,
+  ending: String,
+}
+
 #[derive(Debug)]
 enum Operation {
-  Update {
-    anchor: Option<String>,
-    hunk: Vec<HunkLine>,
-  },
-  Write {
-    content: String,
-  },
+  Update { hunks: Vec<Hunk> },
+  Write { lines: Vec<String> },
   Delete,
 }
 
@@ -67,12 +79,22 @@ struct PatchPlan {
 }
 
 impl Patch {
-  fn parse(patch: &str) -> Result<Self> {
+  fn parse(patch: &str, path: &str) -> Result<Self> {
     let mut lines = patch.lines();
     let Some(header) = lines.next() else {
       bail!("Patch is empty");
     };
-    let operation = match header {
+    let (name, declared_path) = match header.split_once(':') {
+      Some((name, value)) => (name.trim_end(), Some(value.trim())),
+      None => (header, None),
+    };
+    if let Some(declared_path) = declared_path
+      && !declared_path.is_empty()
+      && declared_path != path
+    {
+      bail!("Patch header path '{declared_path}' does not match path '{path}'");
+    }
+    let operation = match name {
       UPDATE_HEADER => Self::parse_update(&mut lines)?,
       WRITE_HEADER => Self::parse_write(&mut lines)?,
       DELETE_HEADER => Self::parse_delete(&mut lines)?,
@@ -88,27 +110,32 @@ impl Patch {
   fn parse_update<'a>(
     lines: &mut impl Iterator<Item = &'a str>,
   ) -> Result<Operation> {
-    let Some(first) = lines.next() else {
-      bail!("Update File requires one hunk starting with '@@'");
-    };
-    let Some(anchor_text) = first.strip_prefix("@@") else {
-      bail!("Update File requires one hunk starting with '@@', got '{first}'");
-    };
-    let anchor_text = anchor_text.trim();
-    let anchor = if anchor_text.is_empty() {
-      None
-    } else {
-      Some(anchor_text.to_string())
-    };
-
-    let mut hunk = Vec::new();
+    let mut hunks = Vec::new();
+    let mut current: Option<Hunk> = None;
     for line in lines {
-      if line.starts_with("@@") {
-        bail!("Only one hunk is allowed per update");
+      if let Some(anchor_text) = line.strip_prefix("@@") {
+        if let Some(hunk) = current.take() {
+          validate_hunk(&hunk.lines)?;
+          hunks.push(hunk);
+        }
+        let anchor_text = anchor_text.trim();
+        let anchor = if anchor_text.is_empty() {
+          None
+        } else {
+          Some(anchor_text.to_string())
+        };
+        current = Some(Hunk {
+          anchor,
+          lines: Vec::new(),
+        });
+        continue;
       }
+      let Some(hunk) = current.as_mut() else {
+        bail!("Update File requires a hunk starting with '@@', got '{line}'");
+      };
       let Some(prefix) = line.chars().next() else {
         bail!(
-          "Invalid hunk line: an empty line. Prefix context lines with a space"
+          "Invalid hunk line: empty line. Prefix context lines with a space"
         );
       };
       let text = &line[prefix.len_utf8()..];
@@ -122,24 +149,16 @@ impl Patch {
           );
         }
       };
-      hunk.push(hunk_line);
+      hunk.lines.push(hunk_line);
     }
-
-    let has_change = hunk
-      .iter()
-      .any(|line| matches!(line, HunkLine::Added(_) | HunkLine::Removed(_)));
-    if !has_change {
-      bail!("Update hunk must contain at least one added or removed line");
+    if let Some(hunk) = current {
+      validate_hunk(&hunk.lines)?;
+      hunks.push(hunk);
     }
-    let has_match = hunk
-      .iter()
-      .any(|line| matches!(line, HunkLine::Context(_) | HunkLine::Removed(_)));
-    if !has_match {
-      bail!(
-        "Update hunk must contain at least one context or removed line to match"
-      );
+    if hunks.is_empty() {
+      bail!("Update File requires at least one hunk starting with '@@'");
     }
-    return Ok(Operation::Update { anchor, hunk });
+    return Ok(Operation::Update { hunks });
   }
 
   fn parse_write<'a>(
@@ -150,13 +169,11 @@ impl Patch {
       let Some(text) = line.strip_prefix('+') else {
         bail!("Write File lines must start with '+', got '{line}'");
       };
-      content_lines.push(text);
+      content_lines.push(text.to_string());
     }
-    let mut content = content_lines.join("\n");
-    if !content_lines.is_empty() {
-      content.push('\n');
-    }
-    return Ok(Operation::Write { content });
+    return Ok(Operation::Write {
+      lines: content_lines,
+    });
   }
 
   fn parse_delete<'a>(
@@ -177,26 +194,32 @@ impl PatchPlan {
     }
     let patch_text =
       get_param::<String>(params, PATCH_FILE_TOOL_NAME, "patch")?;
-    let patch = Patch::parse(&patch_text)?;
+    let patch = Patch::parse(&patch_text, &path)?;
 
     let operation = match patch.operation {
-      Operation::Update { anchor, hunk } => {
+      Operation::Update { hunks } => {
         let old_content = read_to_string(&path)
           .await
           .context(format!("Cannot read file '{path}'"))?;
-        let new_content = apply_update(&old_content, anchor.as_deref(), &hunk)
-          .with_context(|| format!("Cannot update '{path}'"))?;
+        let new_content =
+          apply_update(&old_content, &hunks).map_err(|error| {
+            anyhow::anyhow!("Cannot update '{path}': {error}")
+          })?;
+        if new_content == old_content {
+          bail!("No changes to apply: the patch leaves '{path}' unchanged");
+        }
         PlanOperation::Update {
           old_content,
           new_content,
         }
       }
-      Operation::Write { content } => {
+      Operation::Write { lines } => {
         let old_content = if file_exists(&path).await {
           read_to_string(&path).await.ok()
         } else {
           None
         };
+        let content = build_write_content(&lines, old_content.as_deref());
         PlanOperation::Write {
           old_content,
           content,
@@ -230,7 +253,7 @@ impl PatchPlan {
       } => deleted_preview(old_content),
       PlanOperation::Delete { old_content: None } => ToolPreview::with_summary(
         vec![ToolPreviewLine::warning(
-          "Binary or unreadable file will be deleted",
+          "This file is binary or unreadable, so the preview is unavailable.",
         )],
         "delete",
       ),
@@ -241,97 +264,413 @@ impl PatchPlan {
     return match &self.operation {
       PlanOperation::Update { new_content, .. } => {
         write_file(&self.path, new_content).await?;
-        Ok(format!("Successfully updated '{}'", self.path))
+        Ok(format!("Updated '{}'", self.path))
       }
       PlanOperation::Write { content, .. } => {
         create_parent_dirs(&self.path).await?;
         write_file(&self.path, content).await?;
-        Ok(format!(
-          "Successfully wrote {} bytes to '{}'",
-          content.len(),
-          self.path
-        ))
+        Ok(format!("Wrote {} bytes to '{}'", content.len(), self.path))
       }
       PlanOperation::Delete { .. } => {
         remove_file(&self.path).await?;
-        Ok(format!("Successfully removed '{}'", self.path))
+        Ok(format!("Removed '{}'", self.path))
       }
     };
   }
 }
 
-fn apply_update(
-  content: &str,
-  anchor: Option<&str>,
-  hunk: &[HunkLine],
-) -> Result<String> {
-  let lines: Vec<&str> = content.lines().collect();
+fn validate_hunk(hunk: &[HunkLine]) -> Result<()> {
+  let has_change = hunk
+    .iter()
+    .any(|line| matches!(line, HunkLine::Added(_) | HunkLine::Removed(_)));
+  if !has_change {
+    bail!("Update hunk must contain at least one added or removed line");
+  }
+  let has_match = hunk
+    .iter()
+    .any(|line| matches!(line, HunkLine::Context(_) | HunkLine::Removed(_)));
+  if !has_match {
+    bail!(
+      "Update hunk must contain at least one context or removed line to match"
+    );
+  }
+  return Ok(());
+}
+
+fn apply_update(content: &str, hunks: &[Hunk]) -> Result<String> {
+  let (has_bom, lines) = split_source(content);
   let trailing_newline = content.ends_with('\n');
-  let mut old_block: Vec<&str> = Vec::new();
-  let mut new_block: Vec<&str> = Vec::new();
-  for line in hunk {
-    match line {
-      HunkLine::Context(text) => {
-        old_block.push(text);
-        new_block.push(text);
+  let dominant = dominant_ending(&lines);
+  let mut ranges: Vec<(usize, usize, &Hunk)> = Vec::with_capacity(hunks.len());
+  let mut search_from = 0usize;
+  for hunk in hunks {
+    let (old_block, new_block) = hunk_blocks(hunk);
+    let has_added = hunk
+      .lines
+      .iter()
+      .any(|line| matches!(line, HunkLine::Added(_)));
+    let start = match hunk.anchor.as_deref() {
+      Some(anchor) => match lines[search_from..]
+        .iter()
+        .position(|line| line.text.contains(anchor))
+      {
+        Some(offset) => search_from + offset,
+        None => {
+          bail!(
+            "No line contains anchor '{anchor}'. Expected block:\n{}",
+            format_block(&old_block)
+          );
+        }
+      },
+      None => search_from,
+    };
+    let Some(matches) = find_block(&lines, &old_block, start) else {
+      bail!(
+        "{}",
+        missing_block_message(&lines, &old_block, &new_block, has_added, start)
+      );
+    };
+    if matches.len() > 1 {
+      bail!("{}", ambiguous_block_message(&lines, &old_block, &matches));
+    }
+    let match_start = matches[0];
+    let match_end = match_start + old_block.len();
+    ranges.push((match_start, match_end, hunk));
+    search_from = match_end;
+  }
+
+  let mut output: Vec<SourceLine> = Vec::with_capacity(lines.len());
+  let mut cursor = 0usize;
+  for &(match_start, match_end, hunk) in &ranges {
+    output.extend(lines[cursor..match_start].iter().cloned());
+    let mut source_index = match_start;
+    for line in &hunk.lines {
+      match line {
+        HunkLine::Context(_) => {
+          output.push(lines[source_index].clone());
+          source_index += 1;
+        }
+        HunkLine::Removed(_) => source_index += 1,
+        HunkLine::Added(text) => output.push(SourceLine {
+          text: text.clone(),
+          ending: dominant.to_string(),
+        }),
       }
-      HunkLine::Removed(text) => old_block.push(text),
-      HunkLine::Added(text) => new_block.push(text),
+    }
+    cursor = match_end;
+  }
+  output.extend(lines[cursor..].iter().cloned());
+
+  if let Some((last, rest)) = output.split_last_mut() {
+    for line in rest {
+      if line.ending.is_empty() {
+        line.ending = dominant.to_string();
+      }
+    }
+    if trailing_newline {
+      if last.ending.is_empty() {
+        last.ending = dominant.to_string();
+      }
+    } else {
+      last.ending.clear();
     }
   }
 
-  let start = match anchor {
-    Some(anchor) => match lines.iter().position(|line| line.contains(anchor)) {
-      Some(index) => index,
-      None => {
-        bail!(
-          "Anchor '{anchor}' was not found. Expected block:\n{}",
-          format_block(&old_block)
-        );
-      }
-    },
-    None => 0,
-  };
-
-  let matches = find_block(&lines[start..], &old_block);
-  if matches.is_empty() {
-    bail!(
-      "Patch context was not found. Expected block:\n{}",
-      format_block(&old_block)
-    );
+  let mut result = String::new();
+  if has_bom && !output.is_empty() {
+    result.push('\u{feff}');
   }
-  if matches.len() > 1 {
-    bail!(
-      "Patch context matches {} locations. Add more context lines to make the match unique. Expected block:\n{}",
-      matches.len(),
-      format_block(&old_block)
-    );
-  }
-
-  let index = start + matches[0];
-  let mut new_lines: Vec<&str> =
-    Vec::with_capacity(lines.len() - old_block.len() + new_block.len());
-  new_lines.extend_from_slice(&lines[..index]);
-  new_lines.extend_from_slice(&new_block);
-  new_lines.extend_from_slice(&lines[index + old_block.len()..]);
-
-  let mut result = new_lines.join("\n");
-  if trailing_newline && !new_lines.is_empty() {
-    result.push('\n');
+  for line in output {
+    result.push_str(&line.text);
+    result.push_str(&line.ending);
   }
   return Ok(result);
 }
 
-fn find_block(lines: &[&str], block: &[&str]) -> Vec<usize> {
-  if block.is_empty() || block.len() > lines.len() {
+fn split_source(content: &str) -> (bool, Vec<SourceLine>) {
+  let (has_bom, body) = match content.strip_prefix('\u{feff}') {
+    Some(body) => (true, body),
+    None => (false, content),
+  };
+  let mut lines = Vec::new();
+  for chunk in body.split_inclusive('\n') {
+    let Some(without_newline) = chunk.strip_suffix('\n') else {
+      lines.push(SourceLine {
+        text: chunk.to_string(),
+        ending: String::new(),
+      });
+      continue;
+    };
+    if let Some(text) = without_newline.strip_suffix('\r') {
+      lines.push(SourceLine {
+        text: text.to_string(),
+        ending: "\r\n".to_string(),
+      });
+    } else {
+      lines.push(SourceLine {
+        text: without_newline.to_string(),
+        ending: "\n".to_string(),
+      });
+    }
+  }
+  return (has_bom, lines);
+}
+
+fn dominant_ending(lines: &[SourceLine]) -> &'static str {
+  let mut crlf = 0usize;
+  let mut lf = 0usize;
+  let mut first: Option<&'static str> = None;
+  for line in lines {
+    match line.ending.as_str() {
+      "\r\n" => {
+        crlf += 1;
+        first = first.or(Some("\r\n"));
+      }
+      "\n" => {
+        lf += 1;
+        first = first.or(Some("\n"));
+      }
+      _ => {}
+    }
+  }
+  if crlf > lf {
+    return "\r\n";
+  }
+  if lf > crlf {
+    return "\n";
+  }
+  return first.unwrap_or("\n");
+}
+
+fn build_write_content(lines: &[String], old_content: Option<&str>) -> String {
+  if lines.is_empty() {
+    return String::new();
+  }
+  let (has_bom, ending, trailing_newline) = match old_content {
+    Some(old) if !old.is_empty() => {
+      let (has_bom, source_lines) = split_source(old);
+      (has_bom, dominant_ending(&source_lines), old.ends_with('\n'))
+    }
+    _ => (false, "\n", true),
+  };
+  let mut content = String::new();
+  if has_bom {
+    content.push('\u{feff}');
+  }
+  content.push_str(&lines.join(ending));
+  if trailing_newline {
+    content.push_str(ending);
+  }
+  return content;
+}
+
+fn hunk_blocks(hunk: &Hunk) -> (Vec<&str>, Vec<&str>) {
+  let mut old_block = Vec::new();
+  let mut new_block = Vec::new();
+  for line in &hunk.lines {
+    match line {
+      HunkLine::Context(text) => {
+        old_block.push(text.as_str());
+        new_block.push(text.as_str());
+      }
+      HunkLine::Removed(text) => old_block.push(text.as_str()),
+      HunkLine::Added(text) => new_block.push(text.as_str()),
+    }
+  }
+  return (old_block, new_block);
+}
+
+fn find_block(
+  lines: &[SourceLine],
+  expected: &[&str],
+  from: usize,
+) -> Option<Vec<usize>> {
+  let exact_source: Vec<&str> =
+    lines.iter().map(|line| line.text.as_str()).collect();
+  let exact = match_positions(&exact_source, expected, from);
+  if !exact.is_empty() {
+    return Some(exact);
+  }
+  let normalized_source: Vec<String> = exact_source
+    .iter()
+    .map(|line| normalize_text(line))
+    .collect();
+  let normalized_expected: Vec<String> =
+    expected.iter().map(|line| normalize_text(line)).collect();
+  let normalized =
+    match_positions(&normalized_source, &normalized_expected, from);
+  if !normalized.is_empty() {
+    return Some(normalized);
+  }
+  let trimmed_source: Vec<&str> = normalized_source
+    .iter()
+    .map(|line| line.trim_end())
+    .collect();
+  let trimmed_expected: Vec<&str> = normalized_expected
+    .iter()
+    .map(|line| line.trim_end())
+    .collect();
+  let trimmed = match_positions(&trimmed_source, &trimmed_expected, from);
+  if !trimmed.is_empty() {
+    return Some(trimmed);
+  }
+  return None;
+}
+
+fn match_positions<T: PartialEq>(
+  source: &[T],
+  expected: &[T],
+  from: usize,
+) -> Vec<usize> {
+  let length = expected.len();
+  if length == 0 || from >= source.len() || source.len() - from < length {
     return Vec::new();
   }
-  return lines
-    .windows(block.len())
+  return source[from..]
+    .windows(length)
     .enumerate()
-    .filter(|(_, window)| *window == block)
-    .map(|(index, _)| index)
+    .filter_map(|(index, window)| (window == expected).then_some(from + index))
     .collect();
+}
+
+fn normalize_text(text: &str) -> String {
+  return text
+    .chars()
+    .map(|character| match character {
+      '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' => '\'',
+      '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{201F}' => '"',
+      '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}' | '\u{2014}'
+      | '\u{2015}' | '\u{2212}' => '-',
+      '\u{00A0}'
+      | '\u{2002}'..='\u{200A}'
+      | '\u{202F}'
+      | '\u{205F}'
+      | '\u{3000}' => ' ',
+      _ => character,
+    })
+    .collect();
+}
+
+fn missing_block_message(
+  lines: &[SourceLine],
+  expected: &[&str],
+  new_block: &[&str],
+  has_added: bool,
+  start: usize,
+) -> String {
+  if has_added && find_block(lines, new_block, start).is_some() {
+    return format!(
+      "The new block already appears in the file, so this update may already be applied.\nExpected block:\n{}",
+      format_block(expected)
+    );
+  }
+  let mut message = "The file does not contain the expected block.".to_string();
+  if let Some(hint) = closest_lines_hint(lines, expected, start) {
+    message.push('\n');
+    message.push_str(&hint);
+  }
+  let _ = write!(message, "\nExpected block:\n{}", format_block(expected));
+  return message;
+}
+
+fn ambiguous_block_message(
+  lines: &[SourceLine],
+  expected: &[&str],
+  matches: &[usize],
+) -> String {
+  let listed = matches
+    .iter()
+    .take(MAX_SHOWN_MATCHES)
+    .map(|&index| format!("{}: {}", index + 1, snippet(&lines[index].text)))
+    .collect::<Vec<_>>()
+    .join("\n");
+  let mut message = format!(
+    "Patch context matches {} locations. Add more context lines to make the match unique.\nMatches:\n{listed}",
+    matches.len()
+  );
+  let remaining = matches.len().saturating_sub(MAX_SHOWN_MATCHES);
+  if remaining > 0 {
+    let _ = write!(message, "\n... and {remaining} more lines");
+  }
+  let _ = write!(message, "\nExpected block:\n{}", format_block(expected));
+  return message;
+}
+
+fn closest_lines_hint(
+  lines: &[SourceLine],
+  expected: &[&str],
+  from: usize,
+) -> Option<String> {
+  if lines.is_empty() || expected.is_empty() {
+    return None;
+  }
+  let expected_keys: Vec<String> =
+    expected.iter().map(|line| line_key(line)).collect();
+  let source_keys: Vec<String> =
+    lines.iter().map(|line| line_key(&line.text)).collect();
+  let start = from.min(lines.len() - 1);
+  let mut best_start = start;
+  let mut best_score = 0usize;
+  for candidate in start..lines.len() {
+    let mut score = 0usize;
+    for (offset, expected_key) in expected_keys.iter().enumerate() {
+      let Some(source_key) = source_keys.get(candidate + offset) else {
+        break;
+      };
+      if !expected_key.is_empty() && expected_key == source_key {
+        score += 1;
+      }
+    }
+    if score > best_score {
+      best_score = score;
+      best_start = candidate;
+    }
+  }
+  let difference =
+    expected_keys
+      .iter()
+      .enumerate()
+      .find_map(|(offset, expected_key)| {
+        let source_key = source_keys.get(best_start + offset);
+        (source_key != Some(expected_key)).then_some(offset)
+      });
+  let focus = difference
+    .map(|offset| best_start + offset)
+    .unwrap_or(best_start)
+    .min(lines.len() - 1);
+  let first = focus.saturating_sub(HINT_CONTEXT_BEFORE);
+  let last = (first + MAX_HINT_LINES).min(lines.len());
+  let first = last.saturating_sub(MAX_HINT_LINES);
+  let header = match difference {
+    Some(offset) => format!(
+      "Closest lines in the file (line {} differs from expected line {}):",
+      focus + 1,
+      offset + 1
+    ),
+    None => "Closest lines in the file:".to_string(),
+  };
+  let listed = (first..last)
+    .map(|index| format!("{}: {}", index + 1, snippet(&lines[index].text)))
+    .collect::<Vec<_>>()
+    .join("\n");
+  return Some(format!("{header}\n{listed}"));
+}
+
+fn line_key(text: &str) -> String {
+  return normalize_text(text)
+    .split_whitespace()
+    .collect::<Vec<_>>()
+    .join(" ");
+}
+
+fn snippet(text: &str) -> String {
+  let trimmed = text.trim();
+  if trimmed.chars().count() <= MAX_SNIPPET_CHARS {
+    return trimmed.to_string();
+  }
+  let mut result: String = trimmed.chars().take(MAX_SNIPPET_CHARS).collect();
+  result.push_str("...");
+  return result;
 }
 
 fn format_block(block: &[&str]) -> String {
@@ -451,7 +790,7 @@ impl Tool for PatchFileTool {
   }
 
   fn description(&self) -> &str {
-    return "Edit one file with a patch. Read the file first, copy context lines exactly, and include enough lines for a unique match. Use '*** Update File' with exactly one '@@' hunk of space-prefixed context, '-' removed, and '+' added lines. Use '*** Write File' with '+' lines to create or replace a file, creating parent directories. Use '*** Delete File' to remove a file.";
+    return "Edit one file with a patch. Read the file first, copy context lines exactly, and include enough lines for a unique match. '*** Update File' takes one or more ordered '@@' hunks. Hunk lines start with a space for context, '-' for removal, or '+' for addition. Text after '@@' is an optional anchor; the hunk search starts at the first line containing it. '*** Write File' takes '+' lines, replaces the file, and creates missing parent directories. '*** Delete File' removes the file and takes no body.";
   }
 
   fn parameters(&self) -> serde_json::Value {
