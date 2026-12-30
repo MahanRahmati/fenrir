@@ -91,6 +91,9 @@ pub async fn run(base_url: &str) -> Result<()> {
     reasoning_ends_with_newline: false,
     subagent_calls: HashSet::new(),
   };
+  if let Some(image_model) = &adapter.current_image_model {
+    println!("Image model: {}", image_model.label());
+  }
   return adapter.run().await;
 }
 
@@ -263,14 +266,18 @@ impl Adapter {
         session,
       } => {
         self.complete_event_request(request_id);
+        let previous_image_model = self.current_image_model.clone();
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
-        if let Some(image_model) = &session.image_model {
-          self.current_image_model = Some(image_model.clone());
-        }
+        self.current_image_model.clone_from(&session.image_model);
         if self.new_session_request == Some(request_id) {
           self.new_session_request = None;
           println!("Persona set to: {}", session.persona);
+          if previous_image_model != self.current_image_model
+            && let Some(image_model) = &self.current_image_model
+          {
+            println!("Image model: {}", image_model.label());
+          }
         }
         if self.pending_review_request == Some(request_id) {
           self.pending_review_request = None;
@@ -287,9 +294,7 @@ impl Adapter {
         self.complete_event_request(request_id);
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
-        if let Some(image_model) = &session.image_model {
-          self.current_image_model = Some(image_model.clone());
-        }
+        self.current_image_model.clone_from(&session.image_model);
         print_session(&session);
       }
       ServerEvent::SessionsListed { request_id, .. }
@@ -738,6 +743,9 @@ fn print_session(session: &SessionView) {
       .as_deref()
       .unwrap_or("Untitled Session")
   );
+  if let Some(image_model) = &session.image_model {
+    println!("Image model: {}", image_model.label());
+  }
   print_session_messages(&session.messages);
 }
 

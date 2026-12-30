@@ -172,6 +172,10 @@ impl Tui {
     self.input.set_model(name);
   }
 
+  pub fn set_image_model(&mut self, name: &str) {
+    self.input.set_image_model(name);
+  }
+
   pub fn set_history(&mut self, entries: Vec<String>) {
     if !self.history_enabled {
       return;

@@ -344,6 +344,7 @@ fn statusline_scenario() -> Scenario {
   scenario.tui = new_tui(STATUSLINE_DIR);
   scenario.tui.set_persona("default");
   scenario.tui.set_model("claude-sonnet-4");
+  scenario.tui.set_image_model("Z-Image Turbo");
   let all_sessions = sessions();
   scenario.tui.update_sessions(all_sessions.clone());
   scenario.tui.sync_session(&all_sessions[0]);

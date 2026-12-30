@@ -116,6 +116,9 @@ pub async fn run(
       adapter.tui.set_model(&model.label());
     }
     adapter.current_image_model = defaults.image_model;
+    if let Some(image_model) = &adapter.current_image_model {
+      adapter.tui.set_image_model(&image_model.label());
+    }
   }
   if let Ok(sessions) = adapter.client.sessions().await {
     adapter.tui.update_sessions(sessions);
@@ -309,9 +312,7 @@ impl Adapter {
       } => {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
-        if let Some(image_model) = &session.image_model {
-          self.current_image_model = Some(image_model.clone());
-        }
+        self.current_image_model.clone_from(&session.image_model);
         if self.pending_review_request == Some(request_id) {
           self.pending_review_request = None;
           if let Err(error) = self.client.review(session.summary.id).await {
@@ -323,9 +324,7 @@ impl Adapter {
       ServerEvent::SessionLoaded { session, .. } => {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
-        if let Some(image_model) = &session.image_model {
-          self.current_image_model = Some(image_model.clone());
-        }
+        self.current_image_model.clone_from(&session.image_model);
         self.show_session(&session);
       }
       ServerEvent::SessionsListed { sessions, .. } => {
@@ -367,6 +366,7 @@ impl Adapter {
           self.current_model = Some(model);
         }
         Capability::ImageGeneration => {
+          self.tui.set_image_model(&model.label());
           self.current_image_model = Some(model);
         }
       },
@@ -684,6 +684,11 @@ impl Adapter {
     self.tui.set_persona(&session.persona);
     if let Some(model) = &session.model {
       self.tui.set_model(&model.label());
+    }
+    if let Some(image_model) = &session.image_model {
+      self.tui.set_image_model(&image_model.label());
+    } else {
+      self.tui.set_image_model("");
     }
     self.tui.set_processing(false);
     self.tui.reset_subagents();
