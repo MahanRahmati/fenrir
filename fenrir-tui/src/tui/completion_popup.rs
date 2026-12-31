@@ -168,7 +168,12 @@ impl CompletionPopup {
         }
       })
       .sum();
-    let height = (total_rows.min(MAX_POPUP_HEIGHT) as u16)
+    let max_rows = if narrow {
+      input_area.y.saturating_sub(4) as usize
+    } else {
+      MAX_POPUP_HEIGHT
+    };
+    let height = (total_rows.min(max_rows) as u16)
       .saturating_add(4)
       .min(input_area.y);
     let popup_area = Rect::new(

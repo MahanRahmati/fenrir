@@ -8,12 +8,10 @@ use ratatui::widgets::{
 };
 
 use crate::tui::icon::BORDER_VERTICAL;
-use crate::tui::is_narrow;
 use crate::tui::popup::{Popup, expanded_width};
 use crate::tui::utils::truncation::{display_width, truncate_end};
+use crate::tui::{is_narrow, statusline_height};
 use fenrir_core::engine::protocol::CommandInfo;
-
-const MAX_VISIBLE_ITEMS: u16 = 10;
 
 pub struct HelpPopup {
   popup: Popup,
@@ -28,7 +26,7 @@ impl HelpPopup {
       popup: Popup::new(),
       commands: Vec::new(),
       scroll_offset: 0,
-      visible_items: MAX_VISIBLE_ITEMS as usize,
+      visible_items: 0,
     };
   }
 
@@ -41,9 +39,11 @@ impl HelpPopup {
     let num_commands = self.commands.len();
     let narrow = is_narrow(area.width);
     let rows_per_item = if narrow { 2 } else { 1 };
-    let content_rows =
-      (num_commands * rows_per_item).min(MAX_VISIBLE_ITEMS as usize);
-    let visible_items = content_rows / rows_per_item;
+    let available_height =
+      area.height.saturating_sub(statusline_height(area.width));
+    let max_rows = available_height.saturating_sub(4) as usize;
+    let visible_items = num_commands.min(max_rows / rows_per_item);
+    let content_rows = visible_items * rows_per_item;
     self.visible_items = visible_items;
     self.scroll_offset = self
       .scroll_offset
@@ -60,10 +60,12 @@ impl HelpPopup {
       .max(display_width("Available Commands"));
     let popup_width =
       expanded_width(area.width, content_width + scrollbar_width as usize);
-    let popup_area = area.centered(
+    let mut popup_area = area.centered(
       Constraint::Length(popup_width),
-      Constraint::Length(popup_height.min(area.height)),
+      Constraint::Length(popup_height.min(available_height)),
     );
+    let max_y = area.y + available_height.saturating_sub(popup_area.height);
+    popup_area.y = popup_area.y.min(max_y);
     if let Some(content_area) = self.popup.draw_header(
       frame,
       "Available Commands",
@@ -82,10 +84,7 @@ impl HelpPopup {
         {
           lines.push(Line::from(truncate_end(&cmd.name, text_width as usize)));
           lines.push(Line::from(Span::styled(
-            truncate_end(
-              &format!("  {}", cmd.description),
-              text_width as usize,
-            ),
+            truncate_end(&cmd.description, text_width as usize),
             Style::default().fg(Color::DarkGray),
           )));
         }
