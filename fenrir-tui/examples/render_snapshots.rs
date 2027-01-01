@@ -345,6 +345,7 @@ fn statusline_scenario() -> Scenario {
   scenario.tui.set_persona("default");
   scenario.tui.set_model("claude-sonnet-4");
   scenario.tui.set_image_model("Z-Image Turbo");
+  scenario.tui.set_tts_model("Kokoro 82M");
   let all_sessions = sessions();
   scenario.tui.update_sessions(all_sessions.clone());
   scenario.tui.sync_session(&all_sessions[0]);
@@ -546,24 +547,28 @@ fn models_popup_scenario() -> Scenario {
       name: "claude-sonnet-4-20250514".to_string(),
       alias: Some("claude-sonnet-4".to_string()),
       image_generation: false,
+      tts: false,
     },
     Model {
       provider: "anthropic".to_string(),
       name: "claude-opus-4-20250514".to_string(),
       alias: Some("claude-opus-4".to_string()),
       image_generation: false,
+      tts: false,
     },
     Model {
       provider: "openai".to_string(),
       name: "gpt-5".to_string(),
       alias: None,
       image_generation: false,
+      tts: false,
     },
     Model {
       provider: "openrouter".to_string(),
       name: "deepseek/deepseek-r1".to_string(),
       alias: Some("deepseek-r1".to_string()),
       image_generation: false,
+      tts: false,
     },
   ];
   scenario.tui.open_models_popup(

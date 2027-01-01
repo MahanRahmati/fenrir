@@ -23,6 +23,7 @@ pub struct ToolContext<'a> {
   pub persona: &'a Persona,
   pub model: &'a Model,
   pub image_model: Option<&'a Model>,
+  pub tts_model: Option<&'a Model>,
   pub provider_manager: &'a ProviderManager,
   pub repository: &'a RepoHandle,
   pub events: &'a Sender<SessionEvent>,

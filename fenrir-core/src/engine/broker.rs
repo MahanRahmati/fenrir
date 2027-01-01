@@ -104,6 +104,7 @@ struct Draft {
   persona: Option<String>,
   model: Option<Model>,
   image_model: Option<Model>,
+  tts_model: Option<Model>,
 }
 
 struct ConnectedClient {
@@ -246,6 +247,7 @@ impl Broker {
             persona.or_else(|| self.draft_persona(client_id)),
             self.model_or_default(client_id, model),
             self.image_model_or_default(client_id),
+            self.tts_model_or_default(client_id),
             self.client_cwd(client_id)?,
           )
           .await?;
@@ -385,6 +387,7 @@ impl Broker {
             Capability::ImageGeneration => {
               client.draft.image_model = Some(model.clone());
             }
+            Capability::Tts => client.draft.tts_model = Some(model.clone()),
           }
         }
         match session_id {
@@ -462,6 +465,7 @@ impl Broker {
                 self.draft_persona(client_id),
                 self.model_or_default(client_id, None),
                 self.image_model_or_default(client_id),
+                self.tts_model_or_default(client_id),
                 self.client_cwd(client_id)?,
               )
               .await?;
@@ -651,6 +655,7 @@ impl Broker {
             persona,
             self.model_or_default(client_id, model),
             self.image_model_or_default(client_id),
+            self.tts_model_or_default(client_id),
             self.client_cwd(client_id)?,
           )
           .await?;
@@ -716,6 +721,7 @@ impl Broker {
                 self.draft_persona(client_id),
                 self.model_or_default(client_id, None),
                 self.image_model_or_default(client_id),
+                self.tts_model_or_default(client_id),
                 self.client_cwd(client_id)?,
               )
               .await?;
@@ -786,6 +792,12 @@ impl Broker {
     {
       self.repo.set_image_model(session_id, &image_model).await?;
       session.image_model = Some(image_model);
+    }
+    if session.tts_model.is_none()
+      && let Some(tts_model) = self.provider_manager.default_tts_model()
+    {
+      self.repo.set_tts_model(session_id, &tts_model).await?;
+      session.tts_model = Some(tts_model);
     }
     return Ok(session);
   }
@@ -1253,6 +1265,19 @@ impl Broker {
       .and_then(|client| client.draft.image_model.clone());
   }
 
+  fn tts_model_or_default(&self, client_id: Uuid) -> Option<Model> {
+    return self
+      .draft_tts_model(client_id)
+      .or_else(|| self.provider_manager.default_tts_model());
+  }
+
+  fn draft_tts_model(&self, client_id: Uuid) -> Option<Model> {
+    return self
+      .clients
+      .get(&client_id)
+      .and_then(|client| client.draft.tts_model.clone());
+  }
+
   async fn current_persona(
     &self,
     client_id: Uuid,
@@ -1330,6 +1355,17 @@ impl Broker {
         }
         None => Ok(self.image_model_or_default(client_id)),
       },
+      Capability::Tts => match session_id {
+        Some(id) => {
+          let session = self.load_session(id).await?;
+          Ok(
+            session
+              .tts_model
+              .or_else(|| self.tts_model_or_default(client_id)),
+          )
+        }
+        None => Ok(self.tts_model_or_default(client_id)),
+      },
     };
   }
 
@@ -1387,6 +1423,7 @@ fn view_of(session: &Session) -> SessionView {
     persona: session.persona_manager.current().name().to_string(),
     model: session.model.clone(),
     image_model: session.image_model.clone(),
+    tts_model: session.tts_model.clone(),
     messages: session.messages.clone(),
     summaries: session.summaries.clone(),
   };

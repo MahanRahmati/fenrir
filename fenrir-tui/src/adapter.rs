@@ -52,6 +52,7 @@ struct Adapter {
   current_persona: Option<String>,
   current_model: Option<Model>,
   current_image_model: Option<Model>,
+  current_tts_model: Option<Model>,
   prediction_pending: bool,
   predict_after_turn: bool,
   predict_enabled: bool,
@@ -84,6 +85,7 @@ pub async fn run(
     current_persona: None,
     current_model: None,
     current_image_model: None,
+    current_tts_model: None,
     prediction_pending: false,
     predict_after_turn: false,
     predict_enabled,
@@ -118,6 +120,10 @@ pub async fn run(
     adapter.current_image_model = defaults.image_model;
     if let Some(image_model) = &adapter.current_image_model {
       adapter.tui.set_image_model(&image_model.label());
+    }
+    adapter.current_tts_model = defaults.tts_model;
+    if let Some(tts_model) = &adapter.current_tts_model {
+      adapter.tui.set_tts_model(&tts_model.label());
     }
   }
   if let Ok(sessions) = adapter.client.sessions().await {
@@ -275,6 +281,9 @@ impl Adapter {
       Command::ImageModels => {
         self.list_models(Capability::ImageGeneration).await?;
       }
+      Command::TtsModels => {
+        self.list_models(Capability::Tts).await?;
+      }
       Command::Compact => {
         self.client.compact().await?;
       }
@@ -313,6 +322,7 @@ impl Adapter {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
         self.current_image_model.clone_from(&session.image_model);
+        self.current_tts_model.clone_from(&session.tts_model);
         if self.pending_review_request == Some(request_id) {
           self.pending_review_request = None;
           if let Err(error) = self.client.review(session.summary.id).await {
@@ -325,6 +335,7 @@ impl Adapter {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
         self.current_image_model.clone_from(&session.image_model);
+        self.current_tts_model.clone_from(&session.tts_model);
         self.show_session(&session);
       }
       ServerEvent::SessionsListed { sessions, .. } => {
@@ -350,6 +361,7 @@ impl Adapter {
             Capability::ImageGeneration => {
               self.current_image_model = Some(model.clone());
             }
+            Capability::Tts => self.current_tts_model = Some(model.clone()),
           }
         }
         self.open_models(capability, models, current);
@@ -368,6 +380,10 @@ impl Adapter {
         Capability::ImageGeneration => {
           self.tui.set_image_model(&model.label());
           self.current_image_model = Some(model);
+        }
+        Capability::Tts => {
+          self.tui.set_tts_model(&model.label());
+          self.current_tts_model = Some(model);
         }
       },
       ServerEvent::CommandCatalog { commands, .. } => {
@@ -690,6 +706,11 @@ impl Adapter {
     } else {
       self.tui.set_image_model("");
     }
+    if let Some(tts_model) = &session.tts_model {
+      self.tui.set_tts_model(&tts_model.label());
+    } else {
+      self.tui.set_tts_model("");
+    }
     self.tui.set_processing(false);
     self.tui.reset_subagents();
     self.tui.sync_session(&session.summary);
@@ -737,6 +758,7 @@ impl Adapter {
     let current = match capability {
       Capability::Chat => self.current_model.clone(),
       Capability::ImageGeneration => self.current_image_model.clone(),
+      Capability::Tts => self.current_tts_model.clone(),
     };
     self.open_models(capability, models, current);
     return Ok(());

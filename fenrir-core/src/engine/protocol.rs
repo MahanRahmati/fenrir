@@ -45,6 +45,7 @@ pub struct SessionView {
   pub persona: String,
   pub model: Option<Model>,
   pub image_model: Option<Model>,
+  pub tts_model: Option<Model>,
   pub messages: Vec<Message>,
   pub summaries: Vec<Summary>,
 }

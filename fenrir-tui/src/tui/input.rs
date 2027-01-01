@@ -110,6 +110,7 @@ pub struct Input {
   persona_name: String,
   model_name: String,
   image_model_name: String,
+  tts_model_name: String,
   suggestion: Option<String>,
 }
 
@@ -123,6 +124,7 @@ impl Input {
       persona_name: String::new(),
       model_name: String::new(),
       image_model_name: String::new(),
+      tts_model_name: String::new(),
       suggestion: None,
     };
   }
@@ -137,6 +139,10 @@ impl Input {
 
   pub fn set_image_model(&mut self, name: &str) {
     self.image_model_name = name.to_string();
+  }
+
+  pub fn set_tts_model(&mut self, name: &str) {
+    self.tts_model_name = name.to_string();
   }
 
   pub fn set_suggestion(&mut self, suggestion: String) {
@@ -300,7 +306,11 @@ impl Input {
   fn footer_lines(&self) -> Vec<String> {
     let inner_width = self.width.saturating_add(2);
     let mut lines = vec![format!(" {}", self.persona_name)];
-    for name in [&self.model_name, &self.image_model_name] {
+    for name in [
+      &self.model_name,
+      &self.image_model_name,
+      &self.tts_model_name,
+    ] {
       if name.is_empty() {
         continue;
       }

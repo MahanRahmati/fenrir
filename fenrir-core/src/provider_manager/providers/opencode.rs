@@ -7,7 +7,7 @@ use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
   Capability, ChatResponse, ChatStream, GeneratedImage, ImageProgressReporter,
-  ImageRequest, Model, Provider,
+  ImageRequest, Model, Provider, SpeechRequest,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ModelsResponse, build_headers,
@@ -42,6 +42,7 @@ impl OpencodeProvider {
         name: m.name,
         alias: m.alias,
         image_generation: m.image_generation,
+        tts: m.tts,
       })
       .collect();
     let client = HttpClient::new(OPENCODE_BASE_URL.to_string(), timeouts);
@@ -163,6 +164,14 @@ impl Provider for OpencodeProvider {
       "Provider '{}' does not support image generation",
       self.name()
     );
+  }
+
+  async fn generate_speech(
+    &self,
+    _model: &str,
+    _request: &SpeechRequest,
+  ) -> Result<Vec<u8>> {
+    bail!("Provider '{}' does not support TTS", self.name());
   }
 
   async fn unload_model(&self, _model: &str) -> Result<()> {

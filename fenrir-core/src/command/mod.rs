@@ -11,6 +11,7 @@ pub enum Command {
   Personas,
   Models,
   ImageModels,
+  TtsModels,
   Compact,
   Review,
   Help,
@@ -71,6 +72,11 @@ const COMMANDS: &[CommandEntry] = &[
     description: "List all available image models",
   },
   CommandEntry {
+    command: Command::TtsModels,
+    name: "/tts-models",
+    description: "List all available TTS models",
+  },
+  CommandEntry {
     command: Command::Compact,
     name: "/compact",
     description: "Compact the current session",
@@ -114,6 +120,7 @@ impl Command {
       "/personas" => Self::Personas,
       "/models" => Self::Models,
       "/image-models" => Self::ImageModels,
+      "/tts-models" => Self::TtsModels,
       "/compact" => Self::Compact,
       "/review" => Self::Review,
       "/help" => Self::Help,
@@ -138,6 +145,9 @@ impl Command {
       }),
       Self::ImageModels => Ok(Effect::ListModels {
         capability: Capability::ImageGeneration,
+      }),
+      Self::TtsModels => Ok(Effect::ListModels {
+        capability: Capability::Tts,
       }),
       Self::Compact => {
         let Some(session_id) = session_id else {

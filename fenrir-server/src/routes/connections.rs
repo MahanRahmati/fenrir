@@ -238,6 +238,7 @@ pub async fn set_model(
   let message = match request.capability {
     Capability::Chat => "Model change requested",
     Capability::ImageGeneration => "Image model change requested",
+    Capability::Tts => "TTS model change requested",
   };
   return Ok(ApiAccepted::accepted(message));
 }
@@ -325,12 +326,13 @@ pub async fn defaults(
     let (_, model) = client.list_models(Capability::Chat).await?;
     let (_, image_model) =
       client.list_models(Capability::ImageGeneration).await?;
-    return Ok::<_, Error>((persona, model, image_model));
+    let (_, tts_model) = client.list_models(Capability::Tts).await?;
+    return Ok::<_, Error>((persona, model, image_model, tts_model));
   }
   .await;
   client.disconnect().await;
 
-  let (persona, model, image_model) = result?;
+  let (persona, model, image_model, tts_model) = result?;
   let Some(persona) = persona else {
     return Err(ApiError::new(
       StatusCode::INTERNAL_SERVER_ERROR,
@@ -342,6 +344,7 @@ pub async fn defaults(
       persona,
       model,
       image_model,
+      tts_model,
     },
     "Defaults loaded",
   ));

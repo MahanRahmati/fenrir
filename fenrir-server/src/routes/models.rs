@@ -25,6 +25,7 @@ pub async fn list_models(
   let message = match capability {
     Capability::Chat => "Models listed",
     Capability::ImageGeneration => "Image models listed",
+    Capability::Tts => "TTS models listed",
   };
   return Ok(success(ModelsData { models }, message));
 }

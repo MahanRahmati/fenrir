@@ -176,6 +176,10 @@ impl Tui {
     self.input.set_image_model(name);
   }
 
+  pub fn set_tts_model(&mut self, name: &str) {
+    self.input.set_tts_model(name);
+  }
+
   pub fn set_history(&mut self, entries: Vec<String>) {
     if !self.history_enabled {
       return;
@@ -599,6 +603,7 @@ impl Tui {
     self.models_popup_title = match capability {
       Capability::Chat => "Models",
       Capability::ImageGeneration => "Image models",
+      Capability::Tts => "TTS models",
     };
     let current =
       current.and_then(|model| models.iter().position(|m| *m == model));

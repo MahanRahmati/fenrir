@@ -296,6 +296,7 @@ async fn execute_tool_calls(
         persona: session.persona_manager.current(),
         model,
         image_model: session.image_model.as_ref(),
+        tts_model: session.tts_model.as_ref(),
         provider_manager: context.provider_manager,
         repository: context.repo,
         events: context.events,
@@ -414,6 +415,7 @@ impl Session {
         Some(persona.name().to_string()),
         Some(model.clone()),
         context.image_model.cloned(),
+        context.tts_model.cloned(),
         context.cwd.to_string(),
       )
       .await?;

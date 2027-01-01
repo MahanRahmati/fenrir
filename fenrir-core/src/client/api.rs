@@ -45,6 +45,7 @@ pub struct DefaultsData {
   pub persona: String,
   pub model: Option<Model>,
   pub image_model: Option<Model>,
+  pub tts_model: Option<Model>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -15,6 +15,7 @@ pub use crate::provider_manager::provider::ImageProgress;
 pub use crate::provider_manager::provider::ImageProgressReporter;
 pub use crate::provider_manager::provider::ImageRequest;
 pub use crate::provider_manager::provider::Model;
+pub use crate::provider_manager::provider::SpeechRequest;
 pub use crate::provider_manager::provider::ToolCall;
 use crate::provider_manager::provider::{ChatResponse, ChatStream, Provider};
 use crate::provider_manager::providers::openai_compatible::OpenAICompatibleProvider;
@@ -31,6 +32,7 @@ pub struct ProviderManager {
   providers: Vec<Box<dyn Provider>>,
   default_model: Option<Model>,
   default_image_model: Option<Model>,
+  default_tts_model: Option<Model>,
   small_model: Option<Model>,
   large_model: Option<Model>,
 }
@@ -74,6 +76,10 @@ impl ProviderManager {
       config.general.image_model.as_deref(),
       &providers,
     );
+    let default_tts_model = resolve_default_tts_model(
+      config.general.tts_model.as_deref(),
+      &providers,
+    );
     let small_model = resolve_model(
       config.general.small_model.as_deref(),
       &providers,
@@ -92,6 +98,7 @@ impl ProviderManager {
       providers,
       default_model,
       default_image_model,
+      default_tts_model,
       small_model,
       large_model,
     };
@@ -115,6 +122,10 @@ impl ProviderManager {
     return self.default_image_model.clone();
   }
 
+  pub fn default_tts_model(&self) -> Option<Model> {
+    return self.default_tts_model.clone();
+  }
+
   pub async fn generate_image(
     &self,
     model: &Model,
@@ -127,11 +138,38 @@ impl ProviderManager {
       .await;
   }
 
+  pub async fn generate_speech(
+    &self,
+    model: &Model,
+    request: &SpeechRequest,
+  ) -> Result<Vec<u8>> {
+    return self
+      .get_tts_provider(model)?
+      .generate_speech(&model.name, request)
+      .await;
+  }
+
   pub async fn unload_model(&self, model: &Model) -> Result<()> {
     return self
       .get_provider(&model.provider)?
       .unload_model(&model.name)
       .await;
+  }
+
+  fn get_tts_provider(&self, model: &Model) -> Result<&dyn Provider> {
+    let provider = self.get_provider(&model.provider)?;
+    let supported = provider
+      .list_models(Capability::Tts)
+      .iter()
+      .any(|listed| listed.name == model.name);
+    if !supported {
+      bail!(
+        "Model '{}/{}' does not support TTS",
+        model.provider,
+        model.name
+      );
+    }
+    return Ok(provider);
   }
 
   fn get_image_provider(&self, model: &Model) -> Result<&dyn Provider> {
@@ -252,6 +290,13 @@ fn resolve_default_image_model(
     "image model",
     Capability::ImageGeneration,
   );
+}
+
+fn resolve_default_tts_model(
+  value: Option<&str>,
+  providers: &[Box<dyn Provider>],
+) -> Option<Model> {
+  return find_model(value, providers, "tts model", Capability::Tts);
 }
 
 fn resolve_model(

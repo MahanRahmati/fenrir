@@ -7,5 +7,6 @@ CREATE TABLE IF NOT EXISTS sessions (
   persona TEXT NOT NULL,
   model TEXT NOT NULL,
   image_model TEXT NOT NULL,
+  tts_model TEXT NOT NULL,
   cwd TEXT NOT NULL
 );

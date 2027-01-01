@@ -23,6 +23,7 @@ pub(crate) struct SessionRow {
   pub(crate) persona: String,
   pub(crate) model: Option<Model>,
   pub(crate) image_model: Option<Model>,
+  pub(crate) tts_model: Option<Model>,
   pub(crate) cwd: String,
   pub(crate) messages: Vec<Message>,
   pub(crate) summaries: Vec<Summary>,
@@ -48,6 +49,11 @@ impl SessionRepository {
         .context("Failed to serialize session image model")?,
       None => String::new(),
     };
+    let tts_model = match &session.tts_model {
+      Some(model) => serde_json::to_string(model)
+        .context("Failed to serialize session tts model")?,
+      None => String::new(),
+    };
     self
       .db
       .execute(
@@ -61,6 +67,7 @@ impl SessionRepository {
           session.persona.as_str(),
           model,
           image_model,
+          tts_model,
           session.cwd.as_str(),
         ),
       )
@@ -199,6 +206,26 @@ impl SessionRepository {
     return Ok(());
   }
 
+  pub async fn set_tts_model(
+    &self,
+    session_id: Uuid,
+    tts_model: &Model,
+  ) -> Result<()> {
+    let tts_model = serde_json::to_string(tts_model)
+      .context("Failed to serialize session tts model")?;
+    self
+      .db
+      .execute(
+        UPDATE_SESSION_TTS_MODEL,
+        (tts_model, session_id.to_string()),
+      )
+      .await
+      .context(format!(
+        "Failed to update tts model for session '{session_id}'"
+      ))?;
+    return Ok(());
+  }
+
   pub(crate) async fn load<F>(&self, id: Uuid, build: F) -> Result<Session>
   where
     F: FnOnce(SessionRow) -> Session,
@@ -271,7 +298,13 @@ impl SessionRepository {
     } else {
       serde_json::from_str(&image_model).ok()
     };
-    let cwd: String = row.get(8).unwrap_or_default();
+    let tts_model: String = row.get(8).unwrap_or_default();
+    let tts_model = if tts_model.is_empty() {
+      None
+    } else {
+      serde_json::from_str(&tts_model).ok()
+    };
+    let cwd: String = row.get(9).unwrap_or_default();
     let cwd = if cwd.is_empty() { String::new() } else { cwd };
 
     let mut messages_rows = self
@@ -386,6 +419,7 @@ impl SessionRepository {
       persona,
       model,
       image_model,
+      tts_model,
       cwd,
       messages,
       summaries,

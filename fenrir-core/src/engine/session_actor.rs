@@ -584,6 +584,15 @@ impl SessionActor {
           Err(e) => Err(e),
         }
       }
+      Capability::Tts => {
+        match self.repo.set_tts_model(session.id, &model).await {
+          Ok(()) => {
+            session.tts_model = Some(model.clone());
+            Ok(())
+          }
+          Err(e) => Err(e),
+        }
+      }
     };
     self.session = Some(session);
     match result {

@@ -12,6 +12,7 @@ use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
   Capability, ChatResponse, ChatStream, GeneratedImage, ImageFormat,
   ImageProgress, ImageProgressReporter, ImageRequest, Model, Provider,
+  SpeechRequest,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -41,6 +42,7 @@ impl StableDiffusionCppProvider {
         name: m.name,
         alias: m.alias,
         image_generation: true,
+        tts: m.tts,
       })
       .collect();
     let client = HttpClient::new(url, timeouts);
@@ -272,6 +274,14 @@ impl Provider for StableDiffusionCppProvider {
       images.push(GeneratedImage { bytes, format });
     }
     return Ok(images);
+  }
+
+  async fn generate_speech(
+    &self,
+    _model: &str,
+    _request: &SpeechRequest,
+  ) -> Result<Vec<u8>> {
+    bail!("Provider '{}' does not support TTS", self.name());
   }
 
   async fn unload_model(&self, _model: &str) -> Result<()> {

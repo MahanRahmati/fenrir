@@ -146,6 +146,36 @@ impl HttpClient {
     return Ok(parsed_response);
   }
 
+  pub async fn post_bytes<B>(
+    &self,
+    body: &B,
+    endpoint: &str,
+    headers: Option<HashMap<String, String>>,
+  ) -> Result<Vec<u8>>
+  where
+    B: Serialize,
+  {
+    let full_url = self.url_builder(endpoint);
+    vlog!("Sending POST request to: {}", full_url);
+
+    let request_builder = self.client.post(&full_url).json(body);
+    let request_builder = self.apply_timeout(request_builder);
+    let request_builder = Self::apply_headers(request_builder, headers);
+
+    let response = request_builder
+      .send()
+      .await
+      .map_err(NetworkError::Transport)
+      .context(format!("Failed to send request to '{full_url}'"))?;
+    let response = Self::ensure_success(response).await?;
+    let bytes = response
+      .bytes()
+      .await
+      .context("Failed to read response body")?;
+
+    return Ok(bytes.to_vec());
+  }
+
   pub async fn post_multipart<T>(
     &self,
     form: Form,

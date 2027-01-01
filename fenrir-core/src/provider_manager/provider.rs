@@ -16,6 +16,8 @@ pub struct Model {
   pub alias: Option<String>,
   #[serde(default)]
   pub image_generation: bool,
+  #[serde(default)]
+  pub tts: bool,
 }
 
 impl Model {
@@ -32,6 +34,7 @@ impl Model {
 pub enum Capability {
   Chat,
   ImageGeneration,
+  Tts,
 }
 
 impl Capability {
@@ -39,6 +42,7 @@ impl Capability {
     return match self {
       Capability::Chat => "chat",
       Capability::ImageGeneration => "image_generation",
+      Capability::Tts => "tts",
     };
   }
 }
@@ -90,6 +94,14 @@ pub struct ImageRequest {
 pub struct GeneratedImage {
   pub bytes: Vec<u8>,
   pub format: ImageFormat,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SpeechRequest {
+  pub input: String,
+  pub voice: Option<String>,
+  pub lang: Option<String>,
+  pub speed: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -225,5 +237,10 @@ pub trait Provider: Send + Sync {
     request: &ImageRequest,
     progress: Option<&ImageProgressReporter>,
   ) -> Result<Vec<GeneratedImage>>;
+  async fn generate_speech(
+    &self,
+    model: &str,
+    request: &SpeechRequest,
+  ) -> Result<Vec<u8>>;
   async fn unload_model(&self, model: &str) -> Result<()>;
 }

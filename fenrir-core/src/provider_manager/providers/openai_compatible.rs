@@ -7,13 +7,13 @@ use crate::config::ProviderModel;
 use crate::network::{HttpClient, NetworkTimeouts};
 use crate::provider_manager::provider::{
   Capability, ChatResponse, ChatStream, GeneratedImage, ImageProgressReporter,
-  ImageRequest, Model, Provider,
+  ImageRequest, Model, Provider, SpeechRequest,
 };
 use crate::provider_manager::providers::openai_compatible_api::{
   ChatCompletionRequest, ChatCompletionResponse, ImageGenerationResponse,
   ModelsResponse, UnloadModelRequest, build_headers, build_image_edit_form,
-  build_image_request, build_request, parse_context_window,
-  parse_image_response, parse_response, parse_sse_chunk,
+  build_image_request, build_request, build_speech_request,
+  parse_context_window, parse_image_response, parse_response, parse_sse_chunk,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -43,6 +43,7 @@ impl OpenAICompatibleProvider {
         name: m.name,
         alias: m.alias,
         image_generation: m.image_generation,
+        tts: m.tts,
       })
       .collect();
     let client = HttpClient::new(url, timeouts);
@@ -83,6 +84,9 @@ impl Provider for OpenAICompatibleProvider {
     if self.models.iter().any(|model| model.image_generation) {
       capabilities.push(Capability::ImageGeneration);
     }
+    if self.models.iter().any(|model| model.tts) {
+      capabilities.push(Capability::Tts);
+    }
     return capabilities;
   }
 
@@ -93,6 +97,7 @@ impl Provider for OpenAICompatibleProvider {
       .filter(|model| match capability {
         Capability::Chat => true,
         Capability::ImageGeneration => model.image_generation,
+        Capability::Tts => model.tts,
       })
       .cloned()
       .collect();
@@ -202,6 +207,28 @@ impl Provider for OpenAICompatibleProvider {
 
     return parse_image_response(response, &self.client, request.output_format)
       .await;
+  }
+
+  async fn generate_speech(
+    &self,
+    model: &str,
+    request: &SpeechRequest,
+  ) -> Result<Vec<u8>> {
+    if request.input.trim().is_empty() {
+      bail!("Speech input must not be empty");
+    }
+    let body = build_speech_request(model, request);
+    let headers = self.build_headers();
+
+    vlog!("Sending speech generation request to open ai compatible server");
+
+    let bytes = self
+      .client
+      .post_bytes(&body, "/v1/audio/speech", headers)
+      .await
+      .context("Failed to generate speech")?;
+
+    return Ok(bytes);
   }
 
   async fn unload_model(&self, model: &str) -> Result<()> {

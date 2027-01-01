@@ -17,7 +17,7 @@ use crate::network::sse::SSEChunk;
 use crate::prompt::think::strip_inline_reasoning;
 use crate::provider_manager::provider::{
   ChatResponse, ChatStreamDelta, ChatUsage, GeneratedImage, ImageFormat,
-  ImageRequest, StreamToolCallDelta, ToolCall,
+  ImageRequest, SpeechRequest, StreamToolCallDelta, ToolCall,
 };
 use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
@@ -219,6 +219,33 @@ pub struct ImageGenerationRequest {
   pub size: Option<String>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub output_format: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SpeechGenerationRequest {
+  pub model: String,
+  pub input: String,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub voice: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub lang: Option<String>,
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub speed: Option<f32>,
+  pub response_format: String,
+}
+
+pub fn build_speech_request(
+  model: &str,
+  request: &SpeechRequest,
+) -> SpeechGenerationRequest {
+  return SpeechGenerationRequest {
+    model: model.to_string(),
+    input: request.input.clone(),
+    voice: request.voice.clone(),
+    lang: request.lang.clone(),
+    speed: request.speed,
+    response_format: "wav".to_string(),
+  };
 }
 
 #[derive(Debug, Deserialize)]

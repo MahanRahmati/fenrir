@@ -13,6 +13,8 @@ pub const UPDATE_SESSION_MODEL: &str =
   include_str!("queries/update_session_model.sql");
 pub const UPDATE_SESSION_IMAGE_MODEL: &str =
   include_str!("queries/update_session_image_model.sql");
+pub const UPDATE_SESSION_TTS_MODEL: &str =
+  include_str!("queries/update_session_tts_model.sql");
 pub const INSERT_SUMMARY: &str = include_str!("queries/insert_summary.sql");
 pub const LOAD_SUMMARIES: &str = include_str!("queries/load_summaries.sql");
 pub const INSERT_TOOL_APPROVAL: &str =

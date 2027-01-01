@@ -55,6 +55,7 @@ struct Adapter {
   current_persona: Option<String>,
   current_model: Option<Model>,
   current_image_model: Option<Model>,
+  current_tts_model: Option<Model>,
   reasoning_open: bool,
   reasoning_ends_with_newline: bool,
   subagent_calls: HashSet<String>,
@@ -65,12 +66,15 @@ pub async fn run(base_url: &str) -> Result<()> {
     .map(|path| path.display().to_string())
     .unwrap_or_default();
   let client = ApiClient::connect(base_url, &cwd).await?;
-  let (current_persona, current_model, current_image_model) =
+  let (current_persona, current_model, current_image_model, current_tts_model) =
     match client.defaults().await {
-      Ok(defaults) => {
-        (Some(defaults.persona), defaults.model, defaults.image_model)
-      }
-      Err(_) => (None, None, None),
+      Ok(defaults) => (
+        Some(defaults.persona),
+        defaults.model,
+        defaults.image_model,
+        defaults.tts_model,
+      ),
+      Err(_) => (None, None, None, None),
     };
   let (input_tx, input_rx) = mpsc::channel(32);
   spawn_input_task(input_tx);
@@ -87,12 +91,16 @@ pub async fn run(base_url: &str) -> Result<()> {
     current_persona,
     current_model,
     current_image_model,
+    current_tts_model,
     reasoning_open: false,
     reasoning_ends_with_newline: false,
     subagent_calls: HashSet::new(),
   };
   if let Some(image_model) = &adapter.current_image_model {
     println!("Image model: {}", image_model.label());
+  }
+  if let Some(tts_model) = &adapter.current_tts_model {
+    println!("TTS model: {}", tts_model.label());
   }
   return adapter.run().await;
 }
@@ -247,6 +255,7 @@ impl Adapter {
       Command::ImageModels => {
         self.list_models(Capability::ImageGeneration).await
       }
+      Command::TtsModels => self.list_models(Capability::Tts).await,
       Command::Compact => self.compact_session().await,
       Command::Review => self.review_session().await,
       Command::Help => self.show_help().await,
@@ -267,9 +276,11 @@ impl Adapter {
       } => {
         self.complete_event_request(request_id);
         let previous_image_model = self.current_image_model.clone();
+        let previous_tts_model = self.current_tts_model.clone();
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
         self.current_image_model.clone_from(&session.image_model);
+        self.current_tts_model.clone_from(&session.tts_model);
         if self.new_session_request == Some(request_id) {
           self.new_session_request = None;
           println!("Persona set to: {}", session.persona);
@@ -277,6 +288,11 @@ impl Adapter {
             && let Some(image_model) = &self.current_image_model
           {
             println!("Image model: {}", image_model.label());
+          }
+          if previous_tts_model != self.current_tts_model
+            && let Some(tts_model) = &self.current_tts_model
+          {
+            println!("TTS model: {}", tts_model.label());
           }
         }
         if self.pending_review_request == Some(request_id) {
@@ -295,6 +311,7 @@ impl Adapter {
         self.current_persona = Some(session.persona.clone());
         self.current_model.clone_from(&session.model);
         self.current_image_model.clone_from(&session.image_model);
+        self.current_tts_model.clone_from(&session.tts_model);
         print_session(&session);
       }
       ServerEvent::SessionsListed { request_id, .. }
@@ -327,6 +344,10 @@ impl Adapter {
           Capability::ImageGeneration => {
             self.current_image_model = Some(model.clone());
             println!("Image model set to: {}", model.label());
+          }
+          Capability::Tts => {
+            self.current_tts_model = Some(model.clone());
+            println!("TTS model set to: {}", model.label());
           }
         }
       }
@@ -509,6 +530,7 @@ impl Adapter {
     let current = match capability {
       Capability::Chat => self.current_model.clone(),
       Capability::ImageGeneration => self.current_image_model.clone(),
+      Capability::Tts => self.current_tts_model.clone(),
     };
     self.open_models(capability, models, current);
     return Ok(());
@@ -746,6 +768,9 @@ fn print_session(session: &SessionView) {
   if let Some(image_model) = &session.image_model {
     println!("Image model: {}", image_model.label());
   }
+  if let Some(tts_model) = &session.tts_model {
+    println!("TTS model: {}", tts_model.label());
+  }
   print_session_messages(&session.messages);
 }
 
@@ -818,6 +843,7 @@ fn capability_label(capability: Capability) -> &'static str {
   return match capability {
     Capability::Chat => "model",
     Capability::ImageGeneration => "image model",
+    Capability::Tts => "TTS model",
   };
 }
 

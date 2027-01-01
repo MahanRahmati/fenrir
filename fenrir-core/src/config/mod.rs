@@ -33,6 +33,7 @@ pub struct GeneralConfig {
   pub small_model: Option<String>,
   pub large_model: Option<String>,
   pub image_model: Option<String>,
+  pub tts_model: Option<String>,
   pub default_persona: Option<String>,
   pub stream: bool,
   pub show_reasoning: bool,
@@ -53,6 +54,7 @@ impl Default for GeneralConfig {
       small_model: None,
       large_model: None,
       image_model: None,
+      tts_model: None,
       default_persona: None,
       stream: true,
       show_reasoning: true,
@@ -112,6 +114,8 @@ pub struct ProviderModel {
   pub alias: Option<String>,
   #[serde(default)]
   pub image_generation: bool,
+  #[serde(default)]
+  pub tts: bool,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -358,6 +362,7 @@ impl Config {
       ("general.small_model", self.general.small_model.as_deref()),
       ("general.large_model", self.general.large_model.as_deref()),
       ("general.image_model", self.general.image_model.as_deref()),
+      ("general.tts_model", self.general.tts_model.as_deref()),
     ] {
       if let Some(value) = value
         && value.trim().is_empty()
