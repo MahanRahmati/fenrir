@@ -3,7 +3,7 @@ use crate::tool_manager::task_summary;
 use crate::tool_manager::tool::{ToolParams, parse_tool_params};
 use crate::tool_view::TOOL_CALL_ICON;
 
-const SAVED_PREFIX: &str = "Image saved to @";
+const SAVED_PREFIX: &str = "Image saved to ";
 
 pub fn view(arguments: &str) -> Option<ToolCallView> {
   let params = parse_tool_params(arguments);
