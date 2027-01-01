@@ -101,7 +101,6 @@ pub struct SpeechRequest {
   pub input: String,
   pub voice: Option<String>,
   pub lang: Option<String>,
-  pub speed: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -229,8 +229,6 @@ pub struct SpeechGenerationRequest {
   pub voice: Option<String>,
   #[serde(skip_serializing_if = "Option::is_none")]
   pub lang: Option<String>,
-  #[serde(skip_serializing_if = "Option::is_none")]
-  pub speed: Option<f32>,
   pub response_format: String,
 }
 
@@ -243,7 +241,6 @@ pub fn build_speech_request(
     input: request.input.clone(),
     voice: request.voice.clone(),
     lang: request.lang.clone(),
-    speed: request.speed,
     response_format: "wav".to_string(),
   };
 }

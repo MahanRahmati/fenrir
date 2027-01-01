@@ -4,6 +4,7 @@ mod date_time;
 mod find_file;
 mod find_text;
 mod generate_image;
+mod generate_speech;
 mod git;
 mod goal_check;
 mod list_directories;
@@ -25,12 +26,12 @@ mod web_search;
 use crate::tool_manager::{
   BROWSER_TOOL_NAME, CONTROL_KEYBOARD_TOOL_NAME, DATE_TIME_TOOL_NAME,
   FIND_FILE_TOOL_NAME, FIND_TEXT_TOOL_NAME, GENERATE_IMAGE_TOOL_NAME,
-  GIT_TOOL_NAME, GOAL_CHECK_TOOL_NAME, LIST_DIRECTORIES_TOOL_NAME,
-  MUSIC_TOOL_NAME, NOTIFY_TOOL_NAME, PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME,
-  PROJECT_CONTEXT_TOOL_NAME, READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME,
-  SHELL_TOOL_NAME, SKILL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
-  ToolPreview, ToolPreviewLine, WEATHER_TOOL_NAME, WEB_FETCH_TOOL_NAME,
-  WEB_SEARCH_TOOL_NAME,
+  GENERATE_SPEECH_TOOL_NAME, GIT_TOOL_NAME, GOAL_CHECK_TOOL_NAME,
+  LIST_DIRECTORIES_TOOL_NAME, MUSIC_TOOL_NAME, NOTIFY_TOOL_NAME,
+  PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME, PROJECT_CONTEXT_TOOL_NAME,
+  READ_FILE_TOOL_NAME, SCREENSHOT_TOOL_NAME, SHELL_TOOL_NAME, SKILL_TOOL_NAME,
+  SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME, ToolPreview, ToolPreviewLine,
+  WEATHER_TOOL_NAME, WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME,
 };
 
 pub const TOOL_CALL_ICON: &str = "●";
@@ -66,6 +67,7 @@ pub fn tool_call_view(
     FIND_FILE_TOOL_NAME => find_file::view(arguments),
     FIND_TEXT_TOOL_NAME => find_text::view(arguments),
     GENERATE_IMAGE_TOOL_NAME => generate_image::view(arguments),
+    GENERATE_SPEECH_TOOL_NAME => generate_speech::view(arguments),
     GIT_TOOL_NAME => git::view(arguments),
     GOAL_CHECK_TOOL_NAME => goal_check::view(arguments),
     LIST_DIRECTORIES_TOOL_NAME => list_directories::view(arguments),
@@ -115,6 +117,7 @@ pub fn tool_result_label(
     FIND_FILE_TOOL_NAME => find_file::result_label(view, result),
     FIND_TEXT_TOOL_NAME => find_text::result_label(view, result),
     GENERATE_IMAGE_TOOL_NAME => generate_image::result_label(view, result),
+    GENERATE_SPEECH_TOOL_NAME => generate_speech::result_label(view, result),
     LIST_DIRECTORIES_TOOL_NAME => list_directories::result_label(view, result),
     READ_FILE_TOOL_NAME => read_file::result_label(view, result),
     SCREENSHOT_TOOL_NAME => screenshot::result_label(view, result),

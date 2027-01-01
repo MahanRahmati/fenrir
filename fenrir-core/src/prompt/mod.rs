@@ -30,8 +30,9 @@ use crate::session_manager::Message;
 use crate::skill_manager::SkillRegistry;
 use crate::tool_manager::tool::ToolSpec;
 use crate::tool_manager::{
-  GENERATE_IMAGE_TOOL_NAME, GOAL_CHECK_TOOL_NAME, PATCH_FILE_TOOL_NAME,
-  PLAN_TOOL_NAME, SHELL_TOOL_NAME, SUBAGENT_TOOL_NAME, TODO_LIST_TOOL_NAME,
+  GENERATE_IMAGE_TOOL_NAME, GENERATE_SPEECH_TOOL_NAME, GOAL_CHECK_TOOL_NAME,
+  PATCH_FILE_TOOL_NAME, PLAN_TOOL_NAME, SHELL_TOOL_NAME, SUBAGENT_TOOL_NAME,
+  TODO_LIST_TOOL_NAME,
 };
 use crate::utils::datetime::get_current_datetime;
 use crate::vlog;
@@ -42,6 +43,7 @@ const PLAN: &str = "Before you gather data or implement changes, call `plan` wit
 const GOAL: &str = "When a task needs more than one trivial step, call `subagent` before you read, list, search, inspect project context, or edit. Delegate when the task spans multiple files or areas, needs exploration or research, takes several steps or changes, or would produce more output than fits in the conversation. Do trivial work yourself: one lookup, one known file, or a one-line answer. Start a todo list first if the task has several steps. Split independent work across subagents. When a subagent returns, call `goal_check` with the goal before you report. If the judge lists gaps, add them to the goal and call `subagent` again. Report to the user only after the judge confirms the goal is achieved.";
 const TODO_LIST: &str = "For complex multi-step work, maintain a todo list with `todo_list`: keep exactly one item in_progress at a time, mark items completed as you go, and update the list after each step.";
 const GENERATE_IMAGE: &str = "Use `generate_image` only when the user asks you to create or edit an image. Pass existing images as reference_images when editing or using them as references. If an image would help but the user did not ask for one, ask first.";
+const GENERATE_SPEECH: &str = "Use `generate_speech` only when the user asks you to generate speech or audio from text.";
 const SHELL: &str = "Use shell for commands that existing tools do not cover and prefer dedicated tools over shell commands as much as possible.";
 const VERIFY: &str = "After making changes, verify they work.";
 const CWD_RESTRICTED: &str = "Tools are restricted to the current working directory. Always use paths within the current directory; paths outside the current working directory are blocked.";
@@ -466,6 +468,11 @@ impl Prompt {
       && persona.allowed_tools().allows(GENERATE_IMAGE_TOOL_NAME)
     {
       guidelines.push(GENERATE_IMAGE);
+    }
+    if config.permissions.generate_speech
+      && persona.allowed_tools().allows(GENERATE_SPEECH_TOOL_NAME)
+    {
+      guidelines.push(GENERATE_SPEECH);
     }
     if config.permissions.shell
       && persona.allowed_tools().allows(SHELL_TOOL_NAME)
