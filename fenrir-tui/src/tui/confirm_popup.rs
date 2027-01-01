@@ -48,7 +48,7 @@ impl ConfirmPopup {
 
     if let Some(content_area) = self
       .popup
-      .draw_header(frame, "Confirm", None, false, popup_area)
+      .draw_header(frame, "Confirm", None, false, true, popup_area)
     {
       let message_area = Rect::new(
         content_area.x,

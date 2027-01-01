@@ -266,11 +266,14 @@ impl SessionsPopup {
       area.height.saturating_sub(statusline_height(area.width));
     let popup_area = Rect::new(area.x, area.y, popup_width, popup_height);
     let query = self.search.query();
-    let Some(list_area) =
-      self
-        .popup
-        .draw_header(frame, "Sessions", Some(query), true, popup_area)
-    else {
+    let Some(list_area) = self.popup.draw_header(
+      frame,
+      "Sessions",
+      Some(query),
+      true,
+      true,
+      popup_area,
+    ) else {
       return;
     };
     self.popup_area = popup_area;

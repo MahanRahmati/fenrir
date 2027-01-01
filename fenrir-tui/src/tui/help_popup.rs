@@ -71,6 +71,7 @@ impl HelpPopup {
       "Available Commands",
       None,
       true,
+      true,
       popup_area,
     ) {
       let text_width = content_area.width.saturating_sub(scrollbar_width);

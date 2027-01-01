@@ -1,6 +1,6 @@
 use ratatui::Frame;
-use ratatui::layout::{Alignment, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::layout::{Alignment, Position, Rect};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, Clear, Paragraph};
 
@@ -44,10 +44,14 @@ impl Popup {
     title: &str,
     search: Option<&str>,
     close_hint: bool,
+    dim: bool,
     popup_area: Rect,
   ) -> Option<Rect> {
     if !self.show_popup {
       return None;
+    }
+    if dim {
+      dim_outside(frame, popup_area);
     }
     frame.render_widget(Clear, popup_area);
     frame.render_widget(
@@ -118,6 +122,21 @@ impl Popup {
 
   pub fn is_open(&self) -> bool {
     return self.show_popup;
+  }
+}
+
+fn dim_outside(frame: &mut Frame, popup_area: Rect) {
+  let area = frame.area();
+  let buffer = frame.buffer_mut();
+  for y in area.y..area.bottom() {
+    for x in area.x..area.right() {
+      if popup_area.contains(Position::new(x, y)) {
+        continue;
+      }
+      let cell = &mut buffer[(x, y)];
+      cell.fg = Color::DarkGray;
+      cell.modifier.insert(Modifier::DIM);
+    }
   }
 }
 
