@@ -1,5 +1,6 @@
 pub mod secrets;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
@@ -24,6 +25,7 @@ pub struct Config {
   pub web_search: WebSearchConfig,
   pub network: NetworkConfig,
   pub shell: ShellConfig,
+  pub tts: TtsConfig,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
@@ -280,26 +282,6 @@ impl Default for WebSearchConfig {
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
-pub struct ShellConfig {
-  pub timeout_seconds: u64,
-  pub output_max_bytes: usize,
-  pub allow: Vec<String>,
-  pub deny: Vec<String>,
-}
-
-impl Default for ShellConfig {
-  fn default() -> Self {
-    return Self {
-      timeout_seconds: 120,
-      output_max_bytes: 32768,
-      allow: Vec::new(),
-      deny: Vec::new(),
-    };
-  }
-}
-
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
-#[serde(default)]
 pub struct NetworkConfig {
   pub connect_timeout_seconds: u64,
   pub request_timeout_seconds: u64,
@@ -318,6 +300,33 @@ impl Default for NetworkConfig {
       retry_max_delay_seconds: 30,
     };
   }
+}
+
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct ShellConfig {
+  pub timeout_seconds: u64,
+  pub output_max_bytes: usize,
+  pub allow: Vec<String>,
+  pub deny: Vec<String>,
+}
+
+impl Default for ShellConfig {
+  fn default() -> Self {
+    return Self {
+      timeout_seconds: 120,
+      output_max_bytes: 32768,
+      allow: Vec::new(),
+      deny: Vec::new(),
+    };
+  }
+}
+
+#[derive(Debug, Clone, Default, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct TtsConfig {
+  pub lang: Option<String>,
+  pub voices: HashMap<String, String>,
 }
 
 impl Config {
@@ -374,6 +383,19 @@ impl Config {
     }
     if self.general.tool_timeout_seconds == 0 {
       bail!("general.tool_timeout_seconds must be greater than 0");
+    }
+    if let Some(lang) = self.tts.lang.as_deref()
+      && lang.trim().is_empty()
+    {
+      bail!("tts.lang must not be empty");
+    }
+    for (model, voice) in &self.tts.voices {
+      if model.trim().is_empty() {
+        bail!("tts.voices model names must not be empty");
+      }
+      if voice.trim().is_empty() {
+        bail!("tts.voices voice for '{model}' must not be empty");
+      }
     }
     if self.hooks.hook_timeout_seconds == 0 {
       bail!("hooks.hook_timeout_seconds must be greater than 0");

@@ -32,14 +32,6 @@ impl Tool for GenerateSpeechTool {
           "type": "string",
           "description": "Text to convert to speech"
         },
-        "voice": {
-          "type": "string",
-          "description": "Voice name to use for speech"
-        },
-        "lang": {
-          "type": "string",
-          "description": "Language code for speech"
-        },
         "path": {
           "type": "string",
           "description": "File path for the saved audio."
@@ -62,12 +54,6 @@ impl Tool for GenerateSpeechTool {
     if text.trim().is_empty() {
       bail!("Parameter 'text' for generate_speech must not be empty");
     }
-    let voice =
-      get_optional_param::<String>(&params, GENERATE_SPEECH_TOOL_NAME, "voice")
-        .filter(|voice| !voice.trim().is_empty());
-    let lang =
-      get_optional_param::<String>(&params, GENERATE_SPEECH_TOOL_NAME, "lang")
-        .filter(|lang| !lang.trim().is_empty());
     let requested =
       get_optional_param::<String>(&params, GENERATE_SPEECH_TOOL_NAME, "path")
         .filter(|path| !path.trim().is_empty());
@@ -79,6 +65,22 @@ impl Tool for GenerateSpeechTool {
     else {
       bail!("No TTS model is configured.");
     };
+    let key = format!("{}/{}", model.provider, model.name);
+    let voice = context
+      .config
+      .tts
+      .voices
+      .get(&key)
+      .map(|voice| voice.trim().to_string())
+      .filter(|voice| !voice.is_empty());
+    let lang = context
+      .config
+      .tts
+      .lang
+      .as_deref()
+      .map(str::trim)
+      .filter(|lang| !lang.is_empty())
+      .map(str::to_string);
     let request = SpeechRequest {
       input: text,
       voice,
